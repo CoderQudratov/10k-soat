@@ -152,7 +152,7 @@ export default function LandingPage() {
         </section>
 
         {/* Bottom 4-Card Strip matching reference */}
-        <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.45fr]">
           <Card>
             <h2 className="text-[14px] font-semibold text-[#161B22]">Key Features</h2>
             <ul className="mt-3 space-y-2.5">
@@ -202,7 +202,7 @@ export default function LandingPage() {
               Track every milestone from your first 100h habit to 10,000h.
             </p>
             <div className="mt-4">
-              <JourneyStepper totalHours={1240} />
+              <JourneyStepper totalHours={1240} compact />
             </div>
           </Card>
         </section>

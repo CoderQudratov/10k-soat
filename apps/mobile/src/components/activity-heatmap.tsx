@@ -27,9 +27,9 @@ export function ActivityHeatmap({
     const map = new Map(days.map((d) => [d.date, d]));
     const today = new Date();
     const endUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
-    const totalDays = weeks * 7;
-    const rawStart = new Date(endUtc.getTime() - (totalDays - 1) * 86_400_000);
-    const gridStart = new Date(rawStart.getTime() - rawStart.getUTCDay() * 86_400_000);
+    const endDow = endUtc.getUTCDay();
+    const endOfCurrentWeek = new Date(endUtc.getTime() + (6 - endDow) * 86_400_000);
+    const gridStart = new Date(endOfCurrentWeek.getTime() - (weeks * 7 - 1) * 86_400_000);
 
     const cols: Array<Array<MobileHeatmapDay & { isFuture: boolean }>> = [];
     for (let w = 0; w < weeks; w++) {

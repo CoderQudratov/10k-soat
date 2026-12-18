@@ -58,8 +58,8 @@ export default function DashboardPage() {
   });
 
   const sessionsQuery = useQuery({
-    queryKey: ['sessions', { limit: 5 }],
-    queryFn: () => client.listSessions({ limit: 5 }),
+    queryKey: ['sessions', { limit: 5, status: 'COMPLETED' }],
+    queryFn: () => client.listSessions({ limit: 5, status: 'COMPLETED' }),
     enabled: hydrated && hasToken,
   });
 

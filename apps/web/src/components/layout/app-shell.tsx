@@ -241,7 +241,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-[#F7F8FA]">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-[236px] lg:shrink-0 lg:flex-col border-r border-[#E5E8EB] bg-white px-3 py-4">
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[236px] lg:shrink-0 lg:flex-col lg:overflow-y-auto border-r border-[#E5E8EB] bg-white px-3 py-4">
         <div className="px-2 pb-5">
           <Link href="/dashboard">
             <TenKSoatLogo />
@@ -257,7 +257,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="fixed inset-0 bg-[#161B22]/30"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 flex w-[260px] flex-col bg-white px-3 py-4 shadow-xl">
+          <aside className="relative z-10 flex h-full w-[260px] flex-col overflow-y-auto bg-white px-3 py-4 shadow-xl">
             <div className="flex items-center justify-between px-2 pb-5">
               <TenKSoatLogo />
               <button

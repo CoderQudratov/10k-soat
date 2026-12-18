@@ -28,13 +28,10 @@ export function ActivityHeatmap({
     const map = new Map(days.map((d) => [d.date, d]));
     const today = new Date();
     const endUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
-    // Align end to Saturday so full weeks render cleanly
+    // Align the rightmost column to Saturday of the current week containing today
     const endDow = endUtc.getUTCDay();
-    const totalDays = weeks * 7;
-    const startUtc = new Date(endUtc.getTime() - (totalDays - 1 - (6 - endDow) + 6 - endDow) * 86_400_000);
-    // Walk back to Sunday of the first column
-    const startDow = startUtc.getUTCDay();
-    const gridStart = new Date(startUtc.getTime() - startDow * 86_400_000);
+    const endOfCurrentWeek = new Date(endUtc.getTime() + (6 - endDow) * 86_400_000);
+    const gridStart = new Date(endOfCurrentWeek.getTime() - (weeks * 7 - 1) * 86_400_000);
 
     const cols: Array<Array<HeatmapDayItem & { isFuture: boolean }>> = [];
     const months: Array<{ colIndex: number; label: string }> = [];
