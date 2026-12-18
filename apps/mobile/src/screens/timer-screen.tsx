@@ -1,71 +1,357 @@
-import { useEffect, useState } from 'react';
-import { Button, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { computeLiveSessionMetrics, type HydratedSessionSnapshot } from '@10k-soat/api-client';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { FocusMode } from '@10k-soat/contracts';
+import { formatTimerClock } from '@10k-soat/design-tokens';
 import { mobileApiClient } from '@/lib/api';
+import { useMobileAuth } from '@/lib/auth-context';
+import { colors, radius, spacing, tabularNums } from '@/theme';
+import { ThemedText } from '@/components/themed-text';
+import { Card } from '@/components/card';
+import { Badge } from '@/components/badge';
+import { Button } from '@/components/button';
+import { Input } from '@/components/input';
+import { CircularTimer } from '@/components/circular-timer';
+import { EmptyState } from '@/components/states';
+
+const MODES: Array<{ value: FocusMode; label: string; defaultMins?: number }> = [
+  { value: 'POMODORO', label: 'Pomodoro', defaultMins: 25 },
+  { value: 'DEEP_WORK', label: 'Deep Work', defaultMins: 50 },
+  { value: 'FLOWTIME', label: 'Flowtime' },
+  { value: 'STOPWATCH', label: 'Stopwatch' },
+  { value: 'CUSTOM', label: 'Custom', defaultMins: 45 },
+];
 
 export function TimerScreen() {
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const { hasToken } = useMobileAuth();
+
+  const [selectedSkillId, setSelectedSkillId] = useState('');
+  const [mode, setMode] = useState<FocusMode>('POMODORO');
+  const [notes, setNotes] = useState('');
   const [now, setNow] = useState(() => new Date());
-
-  const skillsQuery = useQuery({
-    queryKey: ['skills'],
-    queryFn: () => mobileApiClient.listUserSkills(),
-  });
-
-  const activeQuery = useQuery({
-    queryKey: ['active-session'],
-    queryFn: () => mobileApiClient.getActiveSession(),
-  });
+  const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
 
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ['active-session'] });
-    queryClient.invalidateQueries({ queryKey: ['skills'] });
+  const skillsQuery = useQuery({
+    queryKey: ['skills'],
+    queryFn: () => mobileApiClient.listUserSkills(),
+    enabled: hasToken,
+  });
+
+  const activeQuery = useQuery({
+    queryKey: ['active-session'],
+    queryFn: () => mobileApiClient.getActiveSession(),
+    enabled: hasToken,
+    refetchInterval: 15_000,
+  });
+
+  useEffect(() => {
+    if (!selectedSkillId && skillsQuery.data?.data?.[0]?.id) {
+      setSelectedSkillId(skillsQuery.data.data[0].id);
+    }
+  }, [selectedSkillId, skillsQuery.data]);
+
+  const invalidate = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['active-session'] }),
+      queryClient.invalidateQueries({ queryKey: ['skills'] }),
+      queryClient.invalidateQueries({ queryKey: ['analytics-overview'] }),
+    ]);
   };
 
-  const active = activeQuery.data?.data as HydratedSessionSnapshot | null | undefined;
-  const live = active ? computeLiveSessionMetrics(active, now) : null;
-  const firstSkillId = (skillsQuery.data?.data as Array<{ id: string }> | undefined)?.[0]?.id;
+  const startMutation = useMutation({
+    mutationFn: () => {
+      const def = MODES.find((m) => m.value === mode)?.defaultMins;
+      return mobileApiClient.startSession({
+        userSkillId: selectedSkillId,
+        mode,
+        plannedDurationSeconds: def ? def * 60 : undefined,
+        idempotencyKey: `mob-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        notes: notes.trim() || undefined,
+      });
+    },
+    onSuccess: async () => {
+      setErrorMsg('');
+      await invalidate();
+    },
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Failed to start'),
+  });
+
+  const transitionMutation = useMutation({
+    mutationFn: async (
+      action: 'pause' | 'resume' | 'breakStart' | 'breakEnd' | 'complete' | 'discard',
+    ) => {
+      const active = activeQuery.data?.data;
+      if (!active) return;
+      switch (action) {
+        case 'pause':
+          return mobileApiClient.pauseSession(active.id);
+        case 'resume':
+          return mobileApiClient.resumeSession(active.id);
+        case 'breakStart':
+          return mobileApiClient.startBreak(active.id);
+        case 'breakEnd':
+          return mobileApiClient.endBreak(active.id);
+        case 'complete': {
+          const res = await mobileApiClient.completeSession(active.id);
+          router.push(`/modals/create-journal?focusSessionId=${res.data.session.id}&userSkillId=${res.data.session.userSkillId}`);
+          return res;
+        }
+        case 'discard':
+          return mobileApiClient.discardSession(active.id);
+      }
+    },
+    onSuccess: async () => {
+      setErrorMsg('');
+      await invalidate();
+    },
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Action failed'),
+  });
+
+  if (!hasToken) {
+    return (
+      <View style={{ flex: 1, padding: spacing.base, justifyContent: 'center' }}>
+        <EmptyState
+          title="Sign in required"
+          description="Sign in to track synchronized focus sessions across Web & Mobile."
+          actionTitle="Sign In"
+          onAction={() => router.push('/auth/login')}
+        />
+      </View>
+    );
+  }
+
+  const active = activeQuery.data?.data;
+  const live = active
+    ? computeLiveSessionMetrics(
+        {
+          id: active.id,
+          userSkillId: active.userSkillId,
+          status: active.status,
+          events: active.events.map((e) => ({ eventType: e.eventType, occurredAt: e.occurredAt })),
+        } satisfies HydratedSessionSnapshot,
+        now,
+      )
+    : null;
+
+  const activePlanned = active?.plannedDurationSeconds ?? null;
+  const clockSeconds =
+    active && live
+      ? activePlanned
+        ? Math.max(0, activePlanned - live.focusedSeconds)
+        : live.focusedSeconds
+      : (MODES.find((m) => m.value === mode)?.defaultMins ?? 0) * 60;
+
+  const ringPercent =
+    active && live
+      ? activePlanned
+        ? Math.min(100, (live.focusedSeconds / activePlanned) * 100)
+        : Math.min(100, ((live.focusedSeconds % 3600) / 3600) * 100)
+      : 0;
+
+  const skills = (skillsQuery.data?.data ?? []).filter((s) => s.status === 'ACTIVE');
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ padding: spacing.base, gap: spacing.md, paddingBottom: spacing.xxl }}
+    >
       {!active ? (
-        <Button
-          title="Start Deep Work Session (First Skill)"
-          disabled={!firstSkillId}
-          onPress={() =>
-            firstSkillId &&
-            mobileApiClient
-              .startSession({
-                userSkillId: firstSkillId,
-                mode: 'DEEP_WORK',
-                idempotencyKey: `mob-${Date.now()}`,
-              })
-              .then(invalidate)
-          }
-        />
+        <Card style={{ gap: spacing.md, alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'center' }}>
+            {MODES.map((m) => (
+              <Pressable
+                key={m.value}
+                onPress={() => setMode(m.value)}
+                style={{
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: spacing.xs + 2,
+                  borderRadius: radius.full,
+                  borderWidth: 1,
+                  borderColor: mode === m.value ? colors.green500 : colors.borderDefault,
+                  backgroundColor: mode === m.value ? colors.green50 : colors.bgSurface,
+                }}
+              >
+                <ThemedText
+                  variant="caption"
+                  style={{ color: mode === m.value ? colors.green700 : colors.textSecondary, fontWeight: '600' }}
+                >
+                  {m.label}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </View>
+
+          <CircularTimer percent={0}>
+            <ThemedText variant="micro">READY</ThemedText>
+            <ThemedText variant="display" style={tabularNums}>
+              {formatTimerClock(clockSeconds)}
+            </ThemedText>
+          </CircularTimer>
+
+          <View style={{ width: '100%', gap: spacing.xs }}>
+            <ThemedText variant="caption" style={{ fontWeight: '600' }}>
+              Select Skill
+            </ThemedText>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+              {skills.map((s) => (
+                <Pressable
+                  key={s.id}
+                  onPress={() => setSelectedSkillId(s.id)}
+                  style={{
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.xs + 2,
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: selectedSkillId === s.id ? colors.green500 : colors.borderDefault,
+                    backgroundColor: selectedSkillId === s.id ? colors.green50 : colors.bgSurface,
+                  }}
+                >
+                  <ThemedText variant="caption" style={{ color: colors.textPrimary }}>
+                    {s.displayName}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
+          <View style={{ width: '100%' }}>
+            <Input
+              label="Session Note (Optional)"
+              placeholder="What are you focusing on?"
+              value={notes}
+              onChangeText={setNotes}
+            />
+          </View>
+
+          {errorMsg ? (
+            <ThemedText variant="caption" selectable style={{ color: colors.danger600 }}>
+              {errorMsg}
+            </ThemedText>
+          ) : null}
+
+          <View style={{ width: '100%', gap: spacing.sm }}>
+            <Button
+              title="Start Focus Session"
+              disabled={!selectedSkillId}
+              loading={startMutation.isPending}
+              onPress={() => startMutation.mutate()}
+            />
+            <Button
+              title="Add Manual Session"
+              variant="secondary"
+              onPress={() => router.push('/modals/add-session')}
+            />
+          </View>
+        </Card>
       ) : (
-        <>
-          <Text>Session: {active.id}</Text>
-          <Text>
-            Focused: {live?.focusedSeconds ?? 0}s | Paused: {live?.pausedSeconds ?? 0}s | Break:{' '}
-            {live?.breakSeconds ?? 0}s
-          </Text>
-          <Button title="Pause" onPress={() => mobileApiClient.pauseSession(active.id).then(invalidate)} />
-          <Button title="Resume" onPress={() => mobileApiClient.resumeSession(active.id).then(invalidate)} />
-          <Button title="Complete" onPress={() => mobileApiClient.completeSession(active.id).then(invalidate)} />
-          <Button title="Discard" onPress={() => mobileApiClient.discardSession(active.id).then(invalidate)} />
-        </>
+        <Card style={{ gap: spacing.md, alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Badge label={active.mode.replace('_', ' ')} tone="green" />
+            <Badge label={live?.phase ?? active.status} tone={live?.phase === 'FOCUSED' ? 'green' : 'amber'} />
+          </View>
+
+          <ThemedText variant="headline">
+            {active.userSkill.customName ?? active.userSkill.skill.name}
+          </ThemedText>
+
+          <CircularTimer
+            percent={ringPercent}
+            color={live?.phase === 'BREAK' ? colors.amber600 : colors.green500}
+          >
+            <ThemedText variant="micro">{live?.phase}</ThemedText>
+            <ThemedText variant="display" style={tabularNums}>
+              {formatTimerClock(clockSeconds)}
+            </ThemedText>
+            <ThemedText variant="micro" style={tabularNums}>
+              Focused {formatTimerClock(live?.focusedSeconds ?? 0)}
+            </ThemedText>
+          </CircularTimer>
+
+          <View style={{ flexDirection: 'row', gap: spacing.sm, width: '100%' }}>
+            <View style={{ flex: 1, padding: spacing.sm, backgroundColor: colors.bgSubtle, borderRadius: radius.md, alignItems: 'center' }}>
+              <ThemedText variant="micro">Focused</ThemedText>
+              <ThemedText variant="bodyMedium" style={tabularNums}>
+                {formatTimerClock(live?.focusedSeconds ?? 0)}
+              </ThemedText>
+            </View>
+            <View style={{ flex: 1, padding: spacing.sm, backgroundColor: colors.bgSubtle, borderRadius: radius.md, alignItems: 'center' }}>
+              <ThemedText variant="micro">Paused</ThemedText>
+              <ThemedText variant="bodyMedium" style={tabularNums}>
+                {formatTimerClock(live?.pausedSeconds ?? 0)}
+              </ThemedText>
+            </View>
+            <View style={{ flex: 1, padding: spacing.sm, backgroundColor: colors.bgSubtle, borderRadius: radius.md, alignItems: 'center' }}>
+              <ThemedText variant="micro">Break</ThemedText>
+              <ThemedText variant="bodyMedium" style={tabularNums}>
+                {formatTimerClock(live?.breakSeconds ?? 0)}
+              </ThemedText>
+            </View>
+          </View>
+
+          {errorMsg ? (
+            <ThemedText variant="caption" selectable style={{ color: colors.danger600 }}>
+              {errorMsg}
+            </ThemedText>
+          ) : null}
+
+          <View style={{ width: '100%', gap: spacing.sm }}>
+            {live?.phase === 'FOCUSED' ? (
+              <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    title="Pause"
+                    variant="secondary"
+                    loading={transitionMutation.isPending}
+                    onPress={() => transitionMutation.mutate('pause')}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    title="Break"
+                    variant="secondary"
+                    loading={transitionMutation.isPending}
+                    onPress={() => transitionMutation.mutate('breakStart')}
+                  />
+                </View>
+              </View>
+            ) : live?.phase === 'PAUSED' ? (
+              <Button
+                title="Resume"
+                loading={transitionMutation.isPending}
+                onPress={() => transitionMutation.mutate('resume')}
+              />
+            ) : live?.phase === 'BREAK' ? (
+              <Button
+                title="End Break"
+                loading={transitionMutation.isPending}
+                onPress={() => transitionMutation.mutate('breakEnd')}
+              />
+            ) : null}
+
+            <Button
+              title="Complete Session"
+              loading={transitionMutation.isPending}
+              onPress={() => transitionMutation.mutate('complete')}
+            />
+            <Button
+              title="Discard"
+              variant="danger"
+              loading={transitionMutation.isPending}
+              onPress={() => transitionMutation.mutate('discard')}
+            />
+          </View>
+        </Card>
       )}
-    </View>
+    </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { padding: 16, gap: 10 },
-});

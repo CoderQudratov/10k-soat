@@ -7,9 +7,13 @@ import type {
   CreateManualSessionDto,
   CreateUserSkillDto,
   DeviceInput,
+  ListFocusSessionsQuery,
+  ListJournalQuery,
+  ListNotificationsQuery,
   LoginDto,
   RegisterDto,
   SessionTransitionDto,
+  SkillCatalogQuery,
   StartFocusSessionDto,
   SyncPullQuery,
   SyncPushDto,
@@ -17,8 +21,34 @@ import type {
   UpdateJournalDto,
   UpdateProfileDto,
   UpdateSettingsDto,
+  UpdateUserDto,
   UpdateUserSkillDto,
 } from '@10k-soat/contracts';
+import type {
+  AchievementItemResponse,
+  ActiveSessionResponse,
+  AnalyticsOverviewResponse,
+  AnalyticsTrendsResponse,
+  AuthSessionItemResponse,
+  CalendarDayDetailResponse,
+  CalendarHeatmapResponse,
+  CompleteSessionResponse,
+  DeviceResponse,
+  FocusSessionDetailResponse,
+  FocusSessionResponse,
+  GoalResponse,
+  GoalWithProgressResponse,
+  JournalEntryResponse,
+  NotificationsListResponse,
+  SkillAnalyticsResponse,
+  SkillCatalogItem,
+  SkillCategoryResponse,
+  StreaksResponse,
+  UserMeResponse,
+  UserProfileResponse,
+  UserSettingsResponse,
+  UserSkillResponse,
+} from './types.js';
 
 export interface AuthTokens {
   accessToken: string;
@@ -65,6 +95,17 @@ export interface TenKSoatClientOptions {
   tokenStorage: TokenStorage;
   fetchImpl?: typeof fetch;
   onUnauthorized?: () => void;
+}
+
+function buildQueryString(params: Record<string, string | number | boolean | undefined>): string {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== '') {
+      sp.set(k, String(v));
+    }
+  }
+  const str = sp.toString();
+  return str ? `?${str}` : '';
 }
 
 export class TenKSoatClient {
@@ -176,7 +217,12 @@ export class TenKSoatClient {
 
   // --- Auth ---
   async register(dto: RegisterDto) {
-    const res = await this.request<{ user: unknown; tokens: AuthTokens }>('/auth/register', {
+    const res = await this.request<{
+      user: UserMeResponse;
+      deviceId: string | null;
+      tokens: AuthTokens;
+      verificationTokenPreview?: string;
+    }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(dto),
       skipAuth: true,
@@ -186,7 +232,11 @@ export class TenKSoatClient {
   }
 
   async login(dto: LoginDto) {
-    const res = await this.request<{ user: unknown; tokens: AuthTokens }>('/auth/login', {
+    const res = await this.request<{
+      user: UserMeResponse;
+      deviceId: string | null;
+      tokens: AuthTokens;
+    }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(dto),
       skipAuth: true,
@@ -207,81 +257,197 @@ export class TenKSoatClient {
     }
   }
 
+  async logoutAll() {
+    const res = await this.request<{ revokedSessions: number }>('/auth/logout-all', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    await this.tokenStorage.clearTokens();
+    return res;
+  }
+
+  listAuthSessions() {
+    return this.request<AuthSessionItemResponse[]>('/auth/sessions');
+  }
+
+  revokeAuthSession(id: string) {
+    return this.request<void>(`/auth/sessions/${id}`, { method: 'DELETE' });
+  }
+
+  requestEmailVerification() {
+    return this.request<{ sent: boolean; tokenPreview?: string }>('/auth/verify-email/request', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  confirmEmailVerification(token: string) {
+    return this.request<{ verified: boolean }>('/auth/verify-email/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+      skipAuth: true,
+    });
+  }
+
+  requestPasswordReset(email: string) {
+    return this.request<{ accepted: boolean; tokenPreview?: string }>(
+      '/auth/password-reset/request',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+        skipAuth: true,
+      },
+    );
+  }
+
+  confirmPasswordReset(token: string, newPassword: string) {
+    return this.request<{ reset: boolean }>('/auth/password-reset/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword }),
+      skipAuth: true,
+    });
+  }
+
   // --- Users, Profile, Settings, Devices ---
   getMe() {
-    return this.request<unknown>('/users/me');
+    return this.request<UserMeResponse>('/users/me');
+  }
+
+  updateMe(dto: UpdateUserDto) {
+    return this.request<UserMeResponse>('/users/me', {
+      method: 'PATCH',
+      body: JSON.stringify(dto),
+    });
+  }
+
+  async deleteMe() {
+    await this.request<void>('/users/me', { method: 'DELETE' });
+    await this.tokenStorage.clearTokens();
+  }
+
+  getProfile() {
+    return this.request<UserProfileResponse>('/profiles/me');
   }
 
   updateProfile(dto: UpdateProfileDto) {
-    return this.request<unknown>('/profiles/me', {
+    return this.request<UserProfileResponse>('/profiles/me', {
       method: 'PATCH',
       body: JSON.stringify(dto),
     });
+  }
+
+  getSettings() {
+    return this.request<UserSettingsResponse>('/settings');
   }
 
   updateSettings(dto: UpdateSettingsDto) {
-    return this.request<unknown>('/settings', {
+    return this.request<UserSettingsResponse>('/settings', {
       method: 'PATCH',
       body: JSON.stringify(dto),
     });
   }
 
+  listDevices() {
+    return this.request<DeviceResponse[]>('/users/me/devices');
+  }
+
   registerDevice(dto: DeviceInput) {
-    return this.request<{ id: string }>('/users/me/devices', {
+    return this.request<DeviceResponse>('/users/me/devices', {
       method: 'POST',
       body: JSON.stringify(dto),
     });
   }
 
+  removeDevice(id: string) {
+    return this.request<void>(`/users/me/devices/${id}`, { method: 'DELETE' });
+  }
+
   // --- Skills & Goals ---
-  getSkillCatalog(q?: string) {
-    const qs = q ? `?q=${encodeURIComponent(q)}` : '';
-    return this.request<unknown[]>(`/skills/catalog${qs}`);
+  getSkillCategories() {
+    return this.request<SkillCategoryResponse[]>('/skills/categories', { skipAuth: true });
+  }
+
+  getSkillCatalog(query?: string | SkillCatalogQuery) {
+    const params =
+      typeof query === 'string'
+        ? { q: query }
+        : { q: query?.q, categoryId: query?.categoryId };
+    return this.request<SkillCatalogItem[]>(`/skills/catalog${buildQueryString(params)}`);
   }
 
   listUserSkills() {
-    return this.request<unknown[]>('/skills');
+    return this.request<UserSkillResponse[]>('/skills');
+  }
+
+  getUserSkill(id: string) {
+    return this.request<UserSkillResponse>(`/skills/${id}`);
   }
 
   createUserSkill(dto: CreateUserSkillDto) {
-    return this.request<unknown>('/skills', {
+    return this.request<UserSkillResponse>('/skills', {
       method: 'POST',
       body: JSON.stringify(dto),
     });
   }
 
   updateUserSkill(id: string, dto: UpdateUserSkillDto) {
-    return this.request<unknown>(`/skills/${id}`, {
+    return this.request<UserSkillResponse>(`/skills/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(dto),
     });
   }
 
+  deleteUserSkill(id: string) {
+    return this.request<void>(`/skills/${id}`, { method: 'DELETE' });
+  }
+
   listGoals() {
-    return this.request<unknown[]>('/goals/progress');
+    return this.request<GoalWithProgressResponse[]>('/goals/progress');
   }
 
   createGoal(dto: CreateGoalDto) {
-    return this.request<unknown>('/goals', {
+    return this.request<GoalResponse>('/goals', {
       method: 'POST',
       body: JSON.stringify(dto),
     });
   }
 
   updateGoal(id: string, dto: UpdateGoalDto) {
-    return this.request<unknown>(`/goals/${id}`, {
+    return this.request<GoalResponse>(`/goals/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(dto),
     });
   }
 
+  deleteGoal(id: string) {
+    return this.request<void>(`/goals/${id}`, { method: 'DELETE' });
+  }
+
   // --- Focus Sessions ---
   getActiveSession() {
-    return this.request<unknown | null>('/focus-sessions/active');
+    return this.request<ActiveSessionResponse | null>('/focus-sessions/active');
+  }
+
+  listSessions(query: Partial<ListFocusSessionsQuery> = {}) {
+    return this.request<FocusSessionResponse[]>(
+      `/focus-sessions${buildQueryString({
+        cursor: query.cursor,
+        limit: query.limit,
+        userSkillId: query.userSkillId,
+        status: query.status,
+        mode: query.mode,
+        from: query.from,
+        to: query.to,
+      })}`,
+    );
+  }
+
+  getSession(id: string) {
+    return this.request<FocusSessionDetailResponse>(`/focus-sessions/${id}`);
   }
 
   startSession(dto: StartFocusSessionDto) {
-    return this.request<unknown>('/focus-sessions/start', {
+    return this.request<FocusSessionResponse>('/focus-sessions/start', {
       method: 'POST',
       body: JSON.stringify(dto),
       idempotencyKey: dto.idempotencyKey,
@@ -289,94 +455,170 @@ export class TenKSoatClient {
   }
 
   pauseSession(id: string, dto: SessionTransitionDto = {}) {
-    return this.request<unknown>(`/focus-sessions/${id}/pause`, {
+    return this.request<FocusSessionResponse>(`/focus-sessions/${id}/pause`, {
       method: 'POST',
       body: JSON.stringify(dto),
     });
   }
 
   resumeSession(id: string, dto: SessionTransitionDto = {}) {
-    return this.request<unknown>(`/focus-sessions/${id}/resume`, {
+    return this.request<FocusSessionResponse>(`/focus-sessions/${id}/resume`, {
       method: 'POST',
       body: JSON.stringify(dto),
     });
   }
 
   startBreak(id: string, dto: SessionTransitionDto = {}) {
-    return this.request<unknown>(`/focus-sessions/${id}/break/start`, {
+    return this.request<FocusSessionResponse>(`/focus-sessions/${id}/break/start`, {
       method: 'POST',
       body: JSON.stringify(dto),
     });
   }
 
   endBreak(id: string, dto: SessionTransitionDto = {}) {
-    return this.request<unknown>(`/focus-sessions/${id}/break/end`, {
+    return this.request<FocusSessionResponse>(`/focus-sessions/${id}/break/end`, {
       method: 'POST',
       body: JSON.stringify(dto),
     });
   }
 
   completeSession(id: string, dto: CompleteFocusSessionDto = {}) {
-    return this.request<unknown>(`/focus-sessions/${id}/complete`, {
+    return this.request<CompleteSessionResponse>(`/focus-sessions/${id}/complete`, {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+  }
+
+  abandonSession(id: string, dto: SessionTransitionDto = {}) {
+    return this.request<FocusSessionResponse>(`/focus-sessions/${id}/abandon`, {
       method: 'POST',
       body: JSON.stringify(dto),
     });
   }
 
   discardSession(id: string, dto: SessionTransitionDto = {}) {
-    return this.request<unknown>(`/focus-sessions/${id}/discard`, {
+    return this.request<FocusSessionResponse>(`/focus-sessions/${id}/discard`, {
       method: 'POST',
       body: JSON.stringify(dto),
     });
   }
 
   createManualSession(dto: CreateManualSessionDto) {
-    return this.request<unknown>('/focus-sessions/manual', {
-      method: 'POST',
-      body: JSON.stringify(dto),
-      idempotencyKey: dto.idempotencyKey,
-    });
+    return this.request<{ session: FocusSessionResponse; duplicate: boolean }>(
+      '/focus-sessions/manual',
+      {
+        method: 'POST',
+        body: JSON.stringify(dto),
+        idempotencyKey: dto.idempotencyKey,
+      },
+    );
   }
 
-  // --- Journal, Analytics, Streaks, Sync ---
-  listJournals() {
-    return this.request<unknown[]>('/journal');
+  // --- Journal ---
+  listJournals(query: Partial<ListJournalQuery> = {}) {
+    return this.request<JournalEntryResponse[]>(
+      `/journal${buildQueryString({
+        cursor: query.cursor,
+        limit: query.limit,
+        userSkillId: query.userSkillId,
+        focusSessionId: query.focusSessionId,
+        tag: query.tag,
+        from: query.from,
+        to: query.to,
+      })}`,
+    );
+  }
+
+  getJournal(id: string) {
+    return this.request<JournalEntryResponse>(`/journal/${id}`);
   }
 
   createJournal(dto: CreateJournalDto) {
-    return this.request<unknown>('/journal', {
+    return this.request<JournalEntryResponse>('/journal', {
       method: 'POST',
       body: JSON.stringify(dto),
     });
   }
 
   updateJournal(id: string, dto: UpdateJournalDto) {
-    return this.request<unknown>(`/journal/${id}`, {
+    return this.request<JournalEntryResponse>(`/journal/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(dto),
     });
   }
 
+  deleteJournal(id: string) {
+    return this.request<void>(`/journal/${id}`, { method: 'DELETE' });
+  }
+
+  // --- Analytics, Calendar, Streaks, Achievements, Notifications ---
   getAnalyticsOverview() {
-    return this.request<unknown>('/analytics/overview');
+    return this.request<AnalyticsOverviewResponse>('/analytics/overview');
+  }
+
+  getSkillAnalytics(userSkillId: string) {
+    return this.request<SkillAnalyticsResponse>(`/analytics/skills/${userSkillId}`);
+  }
+
+  getAnalyticsTrends(days = 30, userSkillId?: string) {
+    return this.request<AnalyticsTrendsResponse>(
+      `/analytics/trends${buildQueryString({ days, userSkillId })}`,
+    );
+  }
+
+  getCalendarHeatmap(params: { from?: string; to?: string; userSkillId?: string } = {}) {
+    return this.request<CalendarHeatmapResponse>(
+      `/calendar/heatmap${buildQueryString(params)}`,
+    );
+  }
+
+  getCalendarDay(date: string) {
+    return this.request<CalendarDayDetailResponse>(`/calendar/day/${date}`);
   }
 
   getStreaks() {
-    return this.request<unknown>('/streaks');
+    return this.request<StreaksResponse>('/streaks');
   }
 
+  listAchievements() {
+    return this.request<AchievementItemResponse[]>('/achievements');
+  }
+
+  listNotifications(query: Partial<ListNotificationsQuery> = {}) {
+    return this.request<NotificationsListResponse>(
+      `/notifications${buildQueryString({
+        cursor: query.cursor,
+        limit: query.limit,
+        unreadOnly: query.unreadOnly,
+      })}`,
+    );
+  }
+
+  markNotificationRead(id: string) {
+    return this.request<unknown>(`/notifications/${id}/read`, {
+      method: 'PATCH',
+      body: JSON.stringify({}),
+    });
+  }
+
+  markAllNotificationsRead() {
+    return this.request<{ markedCount: number }>('/notifications/read-all', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  // --- Sync ---
   pushSync(dto: SyncPushDto) {
-    return this.request<{ receipts: unknown[] }>('/sync/push', {
+    return this.request<{ receipts: unknown[]; serverTimestamp: string }>('/sync/push', {
       method: 'POST',
       body: JSON.stringify(dto),
     });
   }
 
   pullSync(query: SyncPullQuery = {}) {
-    const params = new URLSearchParams();
-    if (query.deviceId) params.set('deviceId', query.deviceId);
-    if (query.cursor) params.set('cursor', query.cursor);
-    const qs = params.toString() ? `?${params.toString()}` : '';
-    return this.request<unknown>(`/sync/pull${qs}`);
+    return this.request<unknown>(
+      `/sync/pull${buildQueryString({ deviceId: query.deviceId, cursor: query.cursor })}`,
+    );
   }
 }

@@ -1,5 +1,5 @@
 import { HomeScreen } from '@/screens/home-screen';
 
-export default function IndexRoute() {
+export default function HomeTabRoute() {
   return <HomeScreen />;
 }

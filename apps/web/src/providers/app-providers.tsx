@@ -1,19 +1,27 @@
 'use client';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createContext, useContext, useState, type ReactNode } from 'react';
-import { apiClient, syncQueue } from '@/lib/api';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { apiClient, syncQueue, tokenStorage } from '@/lib/api';
 
-const AuthContext = createContext<{
+interface ApiContextValue {
   client: typeof apiClient;
   queue: typeof syncQueue;
-}>({
+  hydrated: boolean;
+  hasToken: boolean;
+  refreshTokenPresence: () => Promise<void>;
+}
+
+const ApiContext = createContext<ApiContextValue>({
   client: apiClient,
   queue: syncQueue,
+  hydrated: false,
+  hasToken: false,
+  refreshTokenPresence: async () => {},
 });
 
 export function useApi() {
-  return useContext(AuthContext);
+  return useContext(ApiContext);
 }
 
 export function AppProviders({ children }: { children: ReactNode }) {
@@ -28,12 +36,34 @@ export function AppProviders({ children }: { children: ReactNode }) {
         },
       }),
   );
+  const [hydrated, setHydrated] = useState(false);
+  const [hasToken, setHasToken] = useState(false);
+
+  const refreshTokenPresence = async () => {
+    const tokens = await tokenStorage.getTokens();
+    setHasToken(Boolean(tokens?.accessToken));
+  };
+
+  useEffect(() => {
+    tokenStorage
+      .getTokens()
+      .then((t) => setHasToken(Boolean(t?.accessToken)))
+      .finally(() => setHydrated(true));
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthContext.Provider value={{ client: apiClient, queue: syncQueue }}>
+      <ApiContext.Provider
+        value={{
+          client: apiClient,
+          queue: syncQueue,
+          hydrated,
+          hasToken,
+          refreshTokenPresence,
+        }}
+      >
         {children}
-      </AuthContext.Provider>
+      </ApiContext.Provider>
     </QueryClientProvider>
   );
 }

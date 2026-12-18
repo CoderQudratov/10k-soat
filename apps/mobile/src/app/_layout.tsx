@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { mobileTokenStorage } from '@/lib/api';
-import { bindMobileNetworkListener } from '@/lib/sync-storage';
+import { MobileProviders, useMobileAuth } from '@/lib/auth-context';
+import { colors } from '@/theme';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -14,34 +14,81 @@ const queryClient = new QueryClient({
   },
 });
 
-export default function RootLayout() {
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
-    bindMobileNetworkListener();
-    mobileTokenStorage
-      .getTokens()
-      .catch(() => null)
-      .finally(() => setHydrated(true));
-  }, []);
+function RootNavigator() {
+  const { hydrated } = useMobileAuth();
 
   if (!hydrated) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator />
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.bgCanvas,
+        }}
+      >
+        <ActivityIndicator color={colors.green500} />
       </View>
     );
   }
 
   return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.bgSurface },
+        headerTintColor: colors.textPrimary,
+        headerShadowVisible: false,
+        contentStyle: { backgroundColor: colors.bgCanvas },
+      }}
+    >
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="onboarding" options={{ title: 'Setup Workspace', headerShown: false }} />
+      <Stack.Screen name="auth/login" options={{ title: 'Sign In' }} />
+      <Stack.Screen name="auth/register" options={{ title: 'Create Account' }} />
+      <Stack.Screen name="auth/recover" options={{ title: 'Reset Password' }} />
+      <Stack.Screen name="skills/[id]" options={{ title: 'Skill Details' }} />
+      <Stack.Screen name="sessions/index" options={{ title: 'Session History' }} />
+      <Stack.Screen name="sessions/[id]" options={{ title: 'Session Details' }} />
+      <Stack.Screen name="journal/index" options={{ title: 'Practice Journal' }} />
+      <Stack.Screen name="journey" options={{ title: '10K Journey' }} />
+      <Stack.Screen name="achievements" options={{ title: 'Achievements' }} />
+      <Stack.Screen name="calendar" options={{ title: 'Calendar' }} />
+      <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+      <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+      <Stack.Screen
+        name="modals/create-skill"
+        options={{
+          title: 'Skill',
+          presentation: 'formSheet',
+          sheetGrabberVisible: true,
+        }}
+      />
+      <Stack.Screen
+        name="modals/add-session"
+        options={{
+          title: 'Log Practice Session',
+          presentation: 'formSheet',
+          sheetGrabberVisible: true,
+        }}
+      />
+      <Stack.Screen
+        name="modals/create-journal"
+        options={{
+          title: 'Practice Journal',
+          presentation: 'formSheet',
+          sheetGrabberVisible: true,
+        }}
+      />
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
     <QueryClientProvider client={queryClient}>
-      <Stack>
-        <Stack.Screen name="index" options={{ title: '10K SOAT Shell' }} />
-        <Stack.Screen name="auth" options={{ title: 'Auth' }} />
-        <Stack.Screen name="skills" options={{ title: 'Skills' }} />
-        <Stack.Screen name="timer" options={{ title: 'Focus Timer' }} />
-        <Stack.Screen name="sync" options={{ title: 'Sync' }} />
-      </Stack>
+      <MobileProviders>
+        <RootNavigator />
+      </MobileProviders>
     </QueryClientProvider>
   );
 }

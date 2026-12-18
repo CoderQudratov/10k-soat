@@ -1,40 +1,361 @@
-import { Link } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Link, useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery } from '@tanstack/react-query';
-import { MOBILE_API_BASE_URL, mobileApiClient } from '@/lib/api';
+import {
+  formatDuration,
+  formatHeaderDate,
+  getTimeOfDayGreeting,
+} from '@10k-soat/design-tokens';
+import { mobileApiClient } from '@/lib/api';
+import { useMobileAuth } from '@/lib/auth-context';
+import { colors, radius, spacing, tabularNums } from '@/theme';
+import { ThemedText } from '@/components/themed-text';
+import { Card } from '@/components/card';
+import { Button } from '@/components/button';
+import { ProgressBar } from '@/components/progress-bar';
+import { ActivityHeatmap } from '@/components/activity-heatmap';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 
 export function HomeScreen() {
+  const router = useRouter();
+  const { hasToken } = useMobileAuth();
+
   const meQuery = useQuery({
     queryKey: ['me'],
     queryFn: () => mobileApiClient.getMe(),
-    retry: false,
+    enabled: hasToken,
   });
 
+  const overviewQuery = useQuery({
+    queryKey: ['analytics-overview'],
+    queryFn: () => mobileApiClient.getAnalyticsOverview(),
+    enabled: hasToken,
+  });
+
+  const skillsQuery = useQuery({
+    queryKey: ['skills'],
+    queryFn: () => mobileApiClient.listUserSkills(),
+    enabled: hasToken,
+  });
+
+  const heatmapQuery = useQuery({
+    queryKey: ['calendar-heatmap', '30d'],
+    queryFn: () => {
+      const to = new Date();
+      const from = new Date(to.getTime() - 112 * 86_400_000);
+      return mobileApiClient.getCalendarHeatmap({
+        from: from.toISOString().slice(0, 10),
+        to: to.toISOString().slice(0, 10),
+      });
+    },
+    enabled: hasToken,
+  });
+
+  const notifsQuery = useQuery({
+    queryKey: ['notifications-unread'],
+    queryFn: () => mobileApiClient.listNotifications({ limit: 1, unreadOnly: true }),
+    enabled: hasToken,
+  });
+
+  const activeSessionQuery = useQuery({
+    queryKey: ['active-session'],
+    queryFn: () => mobileApiClient.getActiveSession(),
+    enabled: hasToken,
+  });
+
+  if (!hasToken) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgCanvas }}>
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={{ padding: spacing.base, gap: spacing.lg, paddingTop: spacing.xxl }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 17,
+                backgroundColor: colors.textPrimary,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="time-outline" size={18} color={colors.textOnAccent} />
+            </View>
+            <ThemedText variant="title">10K SOAT</ThemedText>
+          </View>
+
+          <Card style={{ gap: spacing.md }}>
+            <ThemedText variant="title">Mastery &amp; Focus Tracking</ThemedText>
+            <ThemedText variant="subhead">
+              Track deliberate practice, build skills, and synchronize sessions seamlessly across Web
+              and Mobile. 10,000 hours is a customizable tracking benchmark.
+            </ThemedText>
+            <Button title="Sign In" onPress={() => router.push('/auth/login')} />
+            <Button
+              title="Create Account"
+              variant="secondary"
+              onPress={() => router.push('/auth/register')}
+            />
+          </Card>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const heatmapDays = heatmapQuery.data?.data?.days ?? [];
+  const todayFocusedSeconds =
+    heatmapDays.find((d) => d.date === todayIso)?.focusedSeconds ?? 0;
+  const dailyTargetMinutes = meQuery.data?.data?.settings?.dailyTargetMinutes ?? 120;
+  const todayGoalPct = Math.min(
+    100,
+    Math.round((todayFocusedSeconds / Math.max(1, dailyTargetMinutes * 60)) * 100),
+  );
+  const overview = overviewQuery.data?.data;
+  const skills = skillsQuery.data?.data ?? [];
+  const unreadCount = notifsQuery.data?.data?.unreadCount ?? 0;
+  const displayName = meQuery.data?.data?.profile?.displayName ?? 'there';
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.heading}>10K SOAT Mobile Verification Shell</Text>
-      <Text>API: {MOBILE_API_BASE_URL}</Text>
-      <Text style={styles.note}>
-        10,000 hours is a customizable tracking benchmark, not a scientific guarantee of mastery.
-      </Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgCanvas }} edges={['top']}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        refreshControl={
+          <RefreshControl
+            refreshing={overviewQuery.isRefetching}
+            onRefresh={() => {
+              overviewQuery.refetch();
+              skillsQuery.refetch();
+              heatmapQuery.refetch();
+              activeSessionQuery.refetch();
+            }}
+          />
+        }
+        contentContainerStyle={{ padding: spacing.base, gap: spacing.md, paddingBottom: spacing.xxl }}
+      >
+        {/* Top Brand Row matching iPhone reference */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <View
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                backgroundColor: colors.textPrimary,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="time-outline" size={16} color={colors.textOnAccent} />
+            </View>
+            <ThemedText variant="headline" style={{ fontWeight: '700' }}>
+              10K SOAT
+            </ThemedText>
+          </View>
 
-      <View style={styles.nav}>
-        <Link href="/auth">Go to Auth</Link>
-        <Link href="/skills">Go to Skills</Link>
-        <Link href="/timer">Go to Timer</Link>
-        <Link href="/sync">Go to Sync</Link>
-      </View>
+          <Link href="/notifications" asChild>
+            <Pressable style={{ padding: spacing.xs }}>
+              <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
+              {unreadCount > 0 ? (
+                <View
+                  style={{
+                    position: 'absolute',
+                    right: 4,
+                    top: 4,
+                    width: 8,
+                    height: 8,
+                    borderRadius: 4,
+                    backgroundColor: colors.green500,
+                  }}
+                />
+              ) : null}
+            </Pressable>
+          </Link>
+        </View>
 
-      <Text style={styles.subheading}>Session State</Text>
-      <Text>{meQuery.isSuccess ? JSON.stringify(meQuery.data.data, null, 2) : 'Not signed in'}</Text>
-    </ScrollView>
+        {/* Greeting */}
+        <View>
+          <ThemedText variant="title">
+            {getTimeOfDayGreeting()}, {displayName}
+          </ThemedText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+            <Ionicons name="calendar-outline" size={13} color={colors.textSecondary} />
+            <ThemedText variant="caption">{formatHeaderDate()}</ThemedText>
+          </View>
+        </View>
+
+        {/* Active Session Banner */}
+        {activeSessionQuery.data?.data ? (
+          <Card style={{ backgroundColor: colors.green50, borderColor: colors.green100, gap: spacing.sm }}>
+            <ThemedText variant="bodyMedium" style={{ color: colors.green700, fontWeight: '600' }}>
+              Active session in progress ({activeSessionQuery.data.data.status})
+            </ThemedText>
+            <Button
+              title="Open Focus Timer"
+              size="sm"
+              onPress={() => router.push('/(tabs)/focus')}
+            />
+          </Card>
+        ) : null}
+
+        {overviewQuery.isLoading ? (
+          <LoadingState message="Loading practice summary..." />
+        ) : overviewQuery.isError ? (
+          <ErrorState
+            message="Could not load dashboard metrics."
+            onRetry={() => overviewQuery.refetch()}
+          />
+        ) : (
+          <>
+            {/* Today's Goal Card */}
+            <Card style={{ gap: spacing.sm }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="radio-button-on-outline" size={16} color={colors.green500} />
+                  <ThemedText variant="caption" style={{ fontWeight: '600', color: colors.textPrimary }}>
+                    Today&apos;s Goal
+                  </ThemedText>
+                </View>
+                <ThemedText variant="caption" style={[{ color: colors.green700, fontWeight: '600' }, tabularNums]}>
+                  {todayGoalPct}%
+                </ThemedText>
+              </View>
+              <ThemedText variant="title" style={tabularNums}>
+                {formatDuration(todayFocusedSeconds)}{' '}
+                <ThemedText variant="subhead">
+                  / {formatDuration(dailyTargetMinutes * 60)}
+                </ThemedText>
+              </ThemedText>
+              <ProgressBar percent={todayGoalPct} height={7} />
+            </Card>
+
+            {/* 3 Mini KPI Cards matching reference */}
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <Card style={{ flex: 1, padding: spacing.md, gap: 4 }}>
+                <Ionicons name="time-outline" size={15} color={colors.green500} />
+                <ThemedText variant="micro">Total</ThemedText>
+                <ThemedText variant="headline" style={tabularNums}>
+                  {Math.round((overview?.totalFocusedSeconds ?? 0) / 3600)}h
+                </ThemedText>
+              </Card>
+              <Card style={{ flex: 1, padding: spacing.md, gap: 4 }}>
+                <Ionicons name="flame-outline" size={15} color={colors.amber600} />
+                <ThemedText variant="micro">Streak</ThemedText>
+                <ThemedText variant="headline" style={tabularNums}>
+                  {overview?.streak.currentStreak ?? 0}d
+                </ThemedText>
+              </Card>
+              <Card style={{ flex: 1, padding: spacing.md, gap: 4 }}>
+                <Ionicons name="layers-outline" size={15} color={colors.textSecondary} />
+                <ThemedText variant="micro">Skills</ThemedText>
+                <ThemedText variant="headline" style={tabularNums}>
+                  {overview?.activeSkillsCount ?? 0}
+                </ThemedText>
+              </Card>
+            </View>
+          </>
+        )}
+
+        {/* My Skills Card */}
+        <Card style={{ gap: spacing.md }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <ThemedText variant="headline">My Skills</ThemedText>
+            <Link href="/(tabs)/skills" asChild>
+              <Pressable>
+                <ThemedText variant="caption" style={{ color: colors.green700, fontWeight: '600' }}>
+                  See all →
+                </ThemedText>
+              </Pressable>
+            </Link>
+          </View>
+
+          {skills.length === 0 ? (
+            <EmptyState
+              title="No skills yet"
+              description="Add a skill with a custom target to start tracking."
+              actionTitle="Add Skill"
+              onAction={() => router.push('/modals/create-skill')}
+            />
+          ) : (
+            <View style={{ gap: spacing.md }}>
+              {skills.slice(0, 3).map((s) => (
+                <Pressable
+                  key={s.id}
+                  onPress={() => router.push(`/skills/${s.id}`)}
+                  style={{ gap: 6 }}
+                >
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <ThemedText variant="bodyMedium" style={{ fontWeight: '600' }}>
+                      {s.displayName}
+                    </ThemedText>
+                    <ThemedText variant="caption" style={tabularNums}>
+                      {s.mastery.progressPercent.toFixed(1)}%
+                    </ThemedText>
+                  </View>
+                  <ThemedText variant="micro" style={tabularNums}>
+                    {formatDuration(s.totalFocusedSeconds)} / {s.targetHours.toLocaleString()}h
+                  </ThemedText>
+                  <ProgressBar percent={s.mastery.progressPercent} color={s.colorHex ?? colors.green500} />
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </Card>
+
+        {/* Practice Activity Card */}
+        <Card style={{ gap: spacing.sm }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <ThemedText variant="headline">Practice Activity</ThemedText>
+            <ThemedText variant="micro">Last 16 weeks</ThemedText>
+          </View>
+          <ActivityHeatmap
+            days={heatmapDays}
+            weeks={16}
+            cellSize={13}
+            onSelectDate={(date) => router.push(`/calendar?date=${date}`)}
+          />
+        </Card>
+
+        {/* Quick Navigation Grid */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {[
+            { label: 'Sessions', href: '/sessions' as const },
+            { label: 'Journal', href: '/journal' as const },
+            { label: '10K Journey', href: '/journey' as const },
+            { label: 'Achievements', href: '/achievements' as const },
+            { label: 'Calendar', href: '/calendar' as const },
+          ].map((item) => (
+            <Pressable
+              key={item.href}
+              onPress={() => router.push(item.href)}
+              style={{
+                backgroundColor: colors.bgSurface,
+                borderColor: colors.borderDefault,
+                borderWidth: 1,
+                borderRadius: radius.md,
+                borderCurve: 'continuous',
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm + 2,
+              }}
+            >
+              <ThemedText variant="caption" style={{ color: colors.textPrimary, fontWeight: '600' }}>
+                {item.label}
+              </ThemedText>
+            </Pressable>
+          ))}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12 },
-  heading: { fontSize: 18, fontWeight: '600' },
-  subheading: { fontSize: 15, fontWeight: '600', marginTop: 8 },
-  note: { fontSize: 12 },
-  nav: { gap: 8, marginVertical: 8 },
-});

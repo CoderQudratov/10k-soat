@@ -1,5 +1,5 @@
 import { SkillsScreen } from '@/screens/skills-screen';
 
-export default function SkillsRoute() {
+export default function SkillsTabRoute() {
   return <SkillsScreen />;
 }
