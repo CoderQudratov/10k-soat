@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiClientError } from '@10k-soat/api-client';
 import {
   Award,
   BarChart3,
@@ -16,10 +17,12 @@ import {
   Layers,
   LogOut,
   Menu,
+  RefreshCw,
   Search,
   Settings,
   Timer,
   User,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { useApi } from '@/providers/app-providers';
@@ -54,7 +57,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { client, hydrated, hasToken, refreshTokenPresence } = useApi();
+  const {
+    client,
+    queue,
+    hydrated,
+    hasToken,
+    refreshTokenPresence,
+    isOnline,
+    pendingCount,
+    syncState,
+    syncNow,
+  } = useApi();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -104,14 +117,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   });
 
   useEffect(() => {
-    if (meQuery.isError) {
+    // Only a rejected session forces sign-in; network failures keep cached data visible.
+    const err = meQuery.error;
+    if (err instanceof ApiClientError && err.statusCode === 401) {
       refreshTokenPresence().then(() => router.replace('/auth/login'));
     }
-  }, [meQuery.isError, refreshTokenPresence, router]);
+  }, [meQuery.error, refreshTokenPresence, router]);
 
   const handleLogout = async () => {
-    await client.logout();
-    await queryClient.clear();
+    // Push any offline changes first, then drop the queue so it never leaks to another account.
+    await syncNow().catch(() => undefined);
+    await client.logout().catch(() => undefined);
+    await queue.clear();
+    queryClient.clear();
     await refreshTokenPresence();
     router.replace('/auth/login');
   };
@@ -343,6 +361,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
         </header>
+
+        {/* Connectivity / Offline Sync Banner */}
+        {!isOnline || pendingCount > 0 ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-[12px] lg:px-7 ${
+              isOnline
+                ? 'border-[#C8E6CE] bg-[#EAF5ED] text-[#2D6A43]'
+                : 'border-[#F5DFA6] bg-[#FFF8E6] text-[#8A5A00]'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              {isOnline ? <RefreshCw className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+              {isOnline
+                ? syncState === 'error'
+                  ? `${pendingCount} offline change${pendingCount === 1 ? '' : 's'} could not sync yet.`
+                  : `Syncing ${pendingCount} offline change${pendingCount === 1 ? '' : 's'}…`
+                : `You are offline. Showing cached data${
+                    pendingCount > 0
+                      ? ` · ${pendingCount} change${pendingCount === 1 ? '' : 's'} waiting to sync`
+                      : ''
+                  }.`}
+            </span>
+            {isOnline && syncState === 'error' ? (
+              <button
+                type="button"
+                onClick={() => void syncNow()}
+                className="rounded-md border border-[#C8E6CE] bg-white px-2 py-0.5 font-medium hover:bg-[#F3F5F7] cursor-pointer"
+              >
+                Retry sync
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
         {/* Page Container */}
         <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 py-6 lg:px-8">

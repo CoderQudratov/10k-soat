@@ -16,7 +16,7 @@ import { EmptyState, ErrorState, SkeletonCard } from '@/components/ui/states';
 
 export default function PracticeJournalPage() {
   const queryClient = useQueryClient();
-  const { client, hydrated, hasToken } = useApi();
+  const { client, hydrated, hasToken, submitOffline } = useApi();
 
   const [filterSkillId, setFilterSkillId] = useState('');
   const [filterTag, setFilterTag] = useState('');
@@ -79,6 +79,7 @@ export default function PracticeJournalPage() {
   };
 
   const saveMutation = useMutation({
+    networkMode: 'always',
     mutationFn: async () => {
       const tags = tagsText
         .split(',')
@@ -95,7 +96,8 @@ export default function PracticeJournalPage() {
           tags,
         });
       }
-      return client.createJournal({
+      const idempotencyKey = crypto.randomUUID();
+      const payload = {
         userSkillId: userSkillId || undefined,
         title: title.trim(),
         notes: notes.trim(),
@@ -103,7 +105,17 @@ export default function PracticeJournalPage() {
         moodRating: Number(moodRating) || undefined,
         energyRating: Number(energyRating) || undefined,
         tags,
-      });
+        idempotencyKey,
+      };
+      return submitOffline(
+        {
+          clientMutationId: idempotencyKey,
+          operation: 'JOURNAL_CREATE',
+          clientTimestamp: new Date().toISOString(),
+          payload,
+        },
+        () => client.createJournal(payload),
+      );
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['journals'] });

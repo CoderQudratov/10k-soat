@@ -22,7 +22,7 @@ export function AddSessionModal({
   onClose: () => void;
   defaultSkillId?: string;
 }) {
-  const { client } = useApi();
+  const { client, submitOffline, isOnline } = useApi();
   const queryClient = useQueryClient();
 
   const [userSkillId, setUserSkillId] = useState(defaultSkillId ?? '');
@@ -56,21 +56,36 @@ export function AddSessionModal({
   }, [open, defaultSkillId, skillsQuery.data]);
 
   const mutation = useMutation({
+    networkMode: 'always',
     mutationFn: async () => {
       const start = new Date(startedLocal);
       const end = new Date(endedLocal);
-      return client.createManualSession({
+      const idempotencyKey = crypto.randomUUID();
+      const payload = {
         userSkillId,
         mode,
         startedAt: start.toISOString(),
         endedAt: end.toISOString(),
         breakSeconds: Math.max(0, (Number(breakMinutes) || 0) * 60),
         pausedSeconds: 0,
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey,
         notes: notes.trim() || undefined,
-      });
+      };
+      return submitOffline(
+        {
+          clientMutationId: idempotencyKey,
+          operation: 'MANUAL_SESSION_CREATE',
+          clientTimestamp: new Date().toISOString(),
+          payload,
+        },
+        () => client.createManualSession(payload),
+      );
     },
-    onSuccess: async () => {
+    onSuccess: async (res) => {
+      if (res.status === 'queued') {
+        onClose();
+        return;
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['skills'] }),
         queryClient.invalidateQueries({ queryKey: ['sessions'] }),
@@ -166,6 +181,13 @@ export function AddSessionModal({
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
         />
+
+        {!isOnline ? (
+          <p className="rounded-lg bg-[#FFF8E6] px-3 py-2 text-[12px] text-[#8A5A00]" role="status">
+            You are offline. This session will be saved on this device and synced automatically
+            when you reconnect.
+          </p>
+        ) : null}
 
         {errorMsg ? (
           <p className="rounded-lg bg-[#FEF2F2] px-3 py-2 text-[12px] text-[#DC2626]" role="alert">

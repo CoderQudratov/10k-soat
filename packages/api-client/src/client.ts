@@ -49,6 +49,7 @@ import type {
   UserSettingsResponse,
   UserSkillResponse,
 } from './types.js';
+import { NetworkError } from './offline.js';
 
 export interface AuthTokens {
   accessToken: string;
@@ -139,7 +140,7 @@ export class TenKSoatClient {
     }
 
     const url = `${this.baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
-    const res = await this.fetchImpl(url, { ...init, headers });
+    const res = await this.send(url, { ...init, headers });
 
     if (res.status === 401 && !init.skipAuth && tokens?.refreshToken) {
       const refreshed = await this.refreshWithMutex();
@@ -152,13 +153,25 @@ export class TenKSoatClient {
         if (init.idempotencyKey) {
           retryHeaders.set('Idempotency-Key', init.idempotencyKey);
         }
-        const retryRes = await this.fetchImpl(url, { ...init, headers: retryHeaders });
+        const retryRes = await this.send(url, { ...init, headers: retryHeaders });
         return this.parseResponse<T>(retryRes);
       }
       this.onUnauthorized?.();
     }
 
     return this.parseResponse<T>(res);
+  }
+
+  private async send(url: string, init: RequestInit): Promise<Response> {
+    try {
+      return await this.fetchImpl(url, init);
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') throw err;
+      throw new NetworkError(
+        err instanceof Error ? err.message : 'Network request failed',
+        { cause: err },
+      );
+    }
   }
 
   private async refreshWithMutex(): Promise<AuthTokens | null> {

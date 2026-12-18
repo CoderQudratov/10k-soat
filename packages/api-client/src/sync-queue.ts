@@ -51,6 +51,11 @@ export class OfflineSyncQueue {
     return this.storage.load();
   }
 
+  /** Drops all pending mutations (used on sign-out so data never leaks across accounts). */
+  async clear(): Promise<void> {
+    await this.storage.save([]);
+  }
+
   async flush(deviceId: string): Promise<{
     receipts: SyncMutationReceipt[];
     remaining: number;
