@@ -1,0 +1,49 @@
+{
+  "name": "@10k-soat/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "nest build",
+    "start": "node dist/src/main.js",
+    "start:dev": "nest start --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src test",
+    "test": "vitest run",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "openapi:export": "node dist/scripts/export-openapi.js"
+  },
+  "dependencies": {
+    "@10k-soat/contracts": "workspace:*",
+    "@10k-soat/database": "workspace:*",
+    "@10k-soat/domain": "workspace:*",
+    "@nestjs/common": "^12.7.3",
+    "@nestjs/config": "^12.1.1",
+    "@nestjs/core": "^12.7.3",
+    "@nestjs/jwt": "^12.0.5",
+    "@nestjs/platform-express": "^12.7.3",
+    "@nestjs/swagger": "^12.1.3",
+    "@nestjs/terminus": "^12.2.1",
+    "@nestjs/throttler": "^6.8.0",
+    "dotenv": "^16.5.0",
+    "helmet": "^8.1.0",
+    "nestjs-pino": "^5.3.2",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@10k-soat/config": "workspace:*",
+    "@nestjs/cli": "^12.0.15",
+    "@nestjs/testing": "^12.7.3",
+    "@types/express": "^5.0.0",
+    "@types/node": "^20.17.0",
+    "@types/supertest": "^6.0.2",
+    "supertest": "^7.3.2",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}
