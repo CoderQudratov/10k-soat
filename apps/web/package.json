@@ -1,0 +1,29 @@
+{
+  "name": "@10k-soat/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@10k-soat/api-client": "workspace:*",
+    "@10k-soat/contracts": "workspace:*",
+    "@10k-soat/domain": "workspace:*",
+    "@tanstack/react-query": "^5.108.8",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@10k-soat/config": "workspace:*",
+    "@types/node": "^20.17.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "5.9.3"
+  }
+}

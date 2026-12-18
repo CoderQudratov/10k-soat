@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "10K SOAT",
+    "slug": "tenk-soat",
+    "version": "0.1.0",
+    "scheme": "tenksoat",
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-router", "expo-secure-store"]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "extends": "@10k-soat/config/tsconfig.react.json",
+  "compilerOptions": {
+    "jsx": "react-native",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}
