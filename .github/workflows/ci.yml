@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tenk_soat
+          POSTGRES_PASSWORD: tenk_soat_dev_pass
+          POSTGRES_DB: tenk_soat_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://tenk_soat:tenk_soat_dev_pass@localhost:5432/tenk_soat_test
+      DIRECT_URL: postgresql://tenk_soat:tenk_soat_dev_pass@localhost:5432/tenk_soat_test
+      JWT_ACCESS_SECRET: ci-only-access-secret-key-minimum-32-chars-long
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-key-minimum-32-chars-long
+      LOG_LEVEL: silent
+      THROTTLE_LIMIT: 1000
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.20.0
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client & migrate
+        run: |
+          pnpm db:generate
+          pnpm --filter @10k-soat/database exec prisma migrate deploy
+          pnpm --filter @10k-soat/database db:seed
+
+      - name: Build all workspaces
+        run: pnpm build
+
+      - name: Typecheck & Lint
+        run: |
+          pnpm typecheck
+          pnpm lint
+
+      - name: Run unit tests
+        run: pnpm test
+
+      - name: Run API e2e tests
+        run: pnpm --filter @10k-soat/api test:e2e
