@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { formatDuration } from '@10k-soat/design-tokens';
+import { formatDuration, formatLocalDateKey } from '@10k-soat/design-tokens';
 import { mobileApiClient } from '@/lib/api';
 import { colors, spacing, tabularNums } from '@/theme';
 import { ThemedText } from '@/components/themed-text';
@@ -13,7 +13,7 @@ import { ErrorState, LoadingState } from '@/components/states';
 
 export function CalendarScreen() {
   const params = useLocalSearchParams<{ date?: string }>();
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [selectedDate, setSelectedDate] = useState(() => formatLocalDateKey());
 
   useEffect(() => {
     if (params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)) {

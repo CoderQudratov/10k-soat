@@ -7,7 +7,9 @@ import { useQuery } from '@tanstack/react-query';
 import {
   formatDuration,
   formatHeaderDate,
+  formatLocalDateKey,
   getTimeOfDayGreeting,
+  shiftDateKey,
 } from '@10k-soat/design-tokens';
 import { mobileApiClient } from '@/lib/api';
 import { useMobileAuth } from '@/lib/auth-context';
@@ -41,17 +43,17 @@ export function HomeScreen() {
     enabled: hasToken,
   });
 
+  const userTimezone = meQuery.data?.data?.profile?.timezone;
+  const todayIso = formatLocalDateKey(new Date(), userTimezone);
+
   const heatmapQuery = useQuery({
-    queryKey: ['calendar-heatmap', '30d'],
-    queryFn: () => {
-      const to = new Date();
-      const from = new Date(to.getTime() - 112 * 86_400_000);
-      return mobileApiClient.getCalendarHeatmap({
-        from: from.toISOString().slice(0, 10),
-        to: to.toISOString().slice(0, 10),
-      });
-    },
-    enabled: hasToken,
+    queryKey: ['calendar-heatmap', '30d', todayIso],
+    queryFn: () =>
+      mobileApiClient.getCalendarHeatmap({
+        from: shiftDateKey(todayIso, -112),
+        to: todayIso,
+      }),
+    enabled: hasToken && Boolean(meQuery.data),
   });
 
   const notifsQuery = useQuery({
@@ -107,7 +109,6 @@ export function HomeScreen() {
     );
   }
 
-  const todayIso = new Date().toISOString().slice(0, 10);
   const heatmapDays = heatmapQuery.data?.data?.days ?? [];
   const todayFocusedSeconds =
     heatmapDays.find((d) => d.date === todayIso)?.focusedSeconds ?? 0;

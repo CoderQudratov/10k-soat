@@ -18,8 +18,10 @@ import {
 import {
   formatDuration,
   formatHeaderDate,
+  formatLocalDateKey,
   formatRelativeDateTime,
   getTimeOfDayGreeting,
+  shiftDateKey,
 } from '@10k-soat/design-tokens';
 import { useApi } from '@/providers/app-providers';
 import { AppShell } from '@/components/layout/app-shell';
@@ -63,17 +65,17 @@ export default function DashboardPage() {
     enabled: hydrated && hasToken,
   });
 
+  const userTimezone = meQuery.data?.data?.profile?.timezone;
+  const todayIso = formatLocalDateKey(new Date(), userTimezone);
+
   const heatmapQuery = useQuery({
-    queryKey: ['calendar-heatmap', '6m'],
-    queryFn: () => {
-      const to = new Date();
-      const from = new Date(to.getTime() - 182 * 86_400_000);
-      return client.getCalendarHeatmap({
-        from: from.toISOString().slice(0, 10),
-        to: to.toISOString().slice(0, 10),
-      });
-    },
-    enabled: hydrated && hasToken,
+    queryKey: ['calendar-heatmap', '6m', todayIso],
+    queryFn: () =>
+      client.getCalendarHeatmap({
+        from: shiftDateKey(todayIso, -182),
+        to: todayIso,
+      }),
+    enabled: hydrated && hasToken && Boolean(meQuery.data),
   });
 
   const activeSessionQuery = useQuery({
@@ -82,7 +84,6 @@ export default function DashboardPage() {
     enabled: hydrated && hasToken,
   });
 
-  const todayIso = new Date().toISOString().slice(0, 10);
   const todayHeatmapEntry = (heatmapQuery.data?.data?.days ?? []).find((d) => d.date === todayIso);
   const todayFocusedSeconds = todayHeatmapEntry?.focusedSeconds ?? 0;
   const dailyTargetMinutes = meQuery.data?.data?.settings?.dailyTargetMinutes ?? 120;
@@ -242,6 +243,7 @@ export default function DashboardPage() {
                 <ActivityHeatmap
                   days={heatmapDays}
                   weeks={26}
+                  referenceDateKey={todayIso}
                   onSelectDate={(date) => router.push(`/calendar?date=${date}`)}
                 />
               )}

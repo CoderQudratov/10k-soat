@@ -76,3 +76,33 @@ export function getTimeOfDayGreeting(now: Date = new Date()): string {
   if (hour < 17) return 'Good afternoon';
   return 'Good evening';
 }
+
+/**
+ * Formats a Date as `YYYY-MM-DD` in the given IANA timezone (or runtime local timezone
+ * if omitted/invalid), avoiding UTC midnight drift for non-UTC users (e.g. Asia/Tashkent UTC+5).
+ */
+export function formatLocalDateKey(date: Date = new Date(), timeZone?: string): string {
+  const tz = timeZone && timeZone.trim().length > 0 ? timeZone.trim() : undefined;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // Fall back to runtime local calendar date if timezone string is invalid.
+  }
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function shiftDateKey(dateKey: string, deltaDays: number): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}

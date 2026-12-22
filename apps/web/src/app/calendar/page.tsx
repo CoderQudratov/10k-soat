@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Calendar as CalendarIcon, CheckCircle2 } from 'lucide-react';
-import { formatDuration } from '@10k-soat/design-tokens';
+import { formatDuration, formatLocalDateKey } from '@10k-soat/design-tokens';
 import { useApi } from '@/providers/app-providers';
 import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -15,7 +15,7 @@ import { ErrorState, SkeletonCard } from '@/components/ui/states';
 
 export default function CalendarPage() {
   const { client, hydrated, hasToken } = useApi();
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [selectedDate, setSelectedDate] = useState(() => formatLocalDateKey());
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);

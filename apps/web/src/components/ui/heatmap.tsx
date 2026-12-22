@@ -16,18 +16,26 @@ export function ActivityHeatmap({
   weeks = 26,
   selectedDate,
   onSelectDate,
+  referenceDateKey,
 }: {
   days: HeatmapDayItem[];
   weeks?: number;
   selectedDate?: string;
   onSelectDate?: (date: string) => void;
+  referenceDateKey?: string;
 }) {
   const [hovered, setHovered] = useState<HeatmapDayItem | null>(null);
 
   const { columns, monthHeaders } = useMemo(() => {
     const map = new Map(days.map((d) => [d.date, d]));
     const today = new Date();
-    const endUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+    let endUtc: Date;
+    if (referenceDateKey && /^\d{4}-\d{2}-\d{2}$/.test(referenceDateKey)) {
+      const [y, m, d] = referenceDateKey.split('-').map(Number);
+      endUtc = new Date(Date.UTC(y!, m! - 1, d!));
+    } else {
+      endUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+    }
     // Align the rightmost column to Saturday of the current week containing today
     const endDow = endUtc.getUTCDay();
     const endOfCurrentWeek = new Date(endUtc.getTime() + (6 - endDow) * 86_400_000);
@@ -36,6 +44,7 @@ export function ActivityHeatmap({
     const cols: Array<Array<HeatmapDayItem & { isFuture: boolean }>> = [];
     const months: Array<{ colIndex: number; label: string }> = [];
     let lastMonth = -1;
+    let lastMonthCol = -10;
 
     for (let w = 0; w < weeks; w++) {
       const col: Array<HeatmapDayItem & { isFuture: boolean }> = [];
@@ -46,7 +55,14 @@ export function ActivityHeatmap({
         if (d === 0) {
           const m = cur.getUTCMonth();
           if (m !== lastMonth) {
-            months.push({ colIndex: w, label: MONTHS[m]! });
+            // Skip cramped leading label (e.g., Jun overlapping Jul on column 0/1)
+            if (months.length > 0 && w - lastMonthCol < 3) {
+              months[months.length - 1] = { colIndex: w, label: MONTHS[m]! };
+              lastMonthCol = w;
+            } else {
+              months.push({ colIndex: w, label: MONTHS[m]! });
+              lastMonthCol = w;
+            }
             lastMonth = m;
           }
         }
@@ -62,7 +78,7 @@ export function ActivityHeatmap({
     }
 
     return { columns: cols, monthHeaders: months };
-  }, [days, weeks]);
+  }, [days, weeks, referenceDateKey]);
 
   return (
     <div className="w-full overflow-x-auto">

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatDuration,
+  formatLocalDateKey,
   formatRelativeDateTime,
   formatTimerClock,
   getHeatmapLevel,
   getTimeOfDayGreeting,
+  shiftDateKey,
 } from './formatters.js';
 
 describe('design-tokens formatters', () => {
@@ -37,5 +39,13 @@ describe('design-tokens formatters', () => {
     expect(getTimeOfDayGreeting(new Date('2026-12-18T09:00:00'))).toBe('Good morning');
     expect(getTimeOfDayGreeting(new Date('2026-12-18T14:00:00'))).toBe('Good afternoon');
     expect(getTimeOfDayGreeting(new Date('2026-12-18T20:00:00'))).toBe('Good evening');
+  });
+
+  it('formats YYYY-MM-DD in the user IANA timezone without UTC midnight drift', () => {
+    const instant = new Date('2026-12-22T20:38:00.000Z');
+    expect(formatLocalDateKey(instant, 'UTC')).toBe('2026-12-22');
+    expect(formatLocalDateKey(instant, 'Asia/Tashkent')).toBe('2026-12-23');
+    expect(shiftDateKey('2026-12-23', -182)).toBe('2026-06-24');
+    expect(shiftDateKey('2026-12-23', 1)).toBe('2026-12-24');
   });
 });
