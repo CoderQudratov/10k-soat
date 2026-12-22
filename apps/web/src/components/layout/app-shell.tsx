@@ -62,6 +62,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     client,
     queue,
+    timer,
     hydrated,
     hasToken,
     refreshTokenPresence,
@@ -127,9 +128,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [meQuery.error, refreshTokenPresence, router]);
 
   const handleLogout = async () => {
-    // Push any offline changes first, then drop the queue so it never leaks to another account.
+    // Push any offline changes first, then drop local timer & queue so data never leaks across accounts.
     await syncNow().catch(() => undefined);
     await client.logout().catch(() => undefined);
+    await timer.clear();
     await queue.clear();
     queryClient.clear();
     await refreshTokenPresence();

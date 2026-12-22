@@ -7,7 +7,7 @@ import {
   type OfflineSubmitResult,
 } from '@10k-soat/api-client';
 import type { SyncMutationItem } from '@10k-soat/contracts';
-import { mobileApiClient, mobileSyncQueue, mobileTokenStorage } from './api';
+import { mobileApiClient, mobileLocalTimer, mobileSyncQueue, mobileTokenStorage } from './api';
 import { bindMobileNetworkListener, getOrCreateMobileDeviceIdentifier } from './sync-storage';
 
 export type MobileSyncState = 'idle' | 'syncing' | 'error';
@@ -100,6 +100,7 @@ export function MobileProviders({ children }: { children: React.ReactNode }) {
     // Push offline changes first, then drop the queue so it never leaks to another account.
     await syncNow().catch(() => undefined);
     await mobileApiClient.logout().catch(() => undefined);
+    await mobileLocalTimer.clear();
     await mobileSyncQueue.clear();
     setPendingCount(0);
     queryClient.clear();

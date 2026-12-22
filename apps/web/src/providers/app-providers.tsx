@@ -16,13 +16,20 @@ import {
   type OfflineSubmitResult,
 } from '@10k-soat/api-client';
 import type { SyncMutationItem } from '@10k-soat/contracts';
-import { apiClient, getOrCreateWebDeviceIdentifier, syncQueue, tokenStorage } from '@/lib/api';
+import {
+  apiClient,
+  getOrCreateWebDeviceIdentifier,
+  localTimer,
+  syncQueue,
+  tokenStorage,
+} from '@/lib/api';
 
 export type SyncState = 'idle' | 'syncing' | 'error';
 
 interface ApiContextValue {
   client: typeof apiClient;
   queue: typeof syncQueue;
+  timer: typeof localTimer;
   hydrated: boolean;
   hasToken: boolean;
   isOnline: boolean;
@@ -135,6 +142,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         value={{
           client: apiClient,
           queue: syncQueue,
+          timer: localTimer,
           hydrated,
           hasToken,
           isOnline,

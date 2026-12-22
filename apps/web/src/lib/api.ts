@@ -1,9 +1,12 @@
 'use client';
 
 import {
+  LocalTimerController,
   OfflineSyncQueue,
   TenKSoatClient,
   type AuthTokens,
+  type LocalFocusSession,
+  type LocalTimerStorage,
   type QueuedMutation,
   type QueueStorage,
   type TokenStorage,
@@ -12,6 +15,7 @@ import {
 const TOKEN_STORAGE_KEY = '10ksoat_auth_tokens';
 const SYNC_QUEUE_KEY = '10ksoat_sync_queue';
 const DEVICE_ID_KEY = '10ksoat_device_id';
+const ACTIVE_TIMER_KEY = '10ksoat_active_timer';
 
 export class BrowserTokenStorage implements TokenStorage {
   async getTokens(): Promise<AuthTokens | null> {
@@ -54,6 +58,28 @@ export class BrowserQueueStorage implements QueueStorage {
   }
 }
 
+export class BrowserLocalTimerStorage implements LocalTimerStorage {
+  async load(): Promise<LocalFocusSession | null> {
+    if (typeof window === 'undefined') return null;
+    const raw = window.localStorage.getItem(ACTIVE_TIMER_KEY);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as LocalFocusSession;
+    } catch {
+      return null;
+    }
+  }
+
+  async save(session: LocalFocusSession | null): Promise<void> {
+    if (typeof window === 'undefined') return;
+    if (!session) {
+      window.localStorage.removeItem(ACTIVE_TIMER_KEY);
+      return;
+    }
+    window.localStorage.setItem(ACTIVE_TIMER_KEY, JSON.stringify(session));
+  }
+}
+
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
 
@@ -63,6 +89,11 @@ export const apiClient = new TenKSoatClient({
   tokenStorage,
 });
 export const syncQueue = new OfflineSyncQueue(apiClient, new BrowserQueueStorage());
+export const localTimer = new LocalTimerController(
+  apiClient,
+  new BrowserLocalTimerStorage(),
+  syncQueue,
+);
 
 export function getOrCreateWebDeviceIdentifier(): string {
   if (typeof window === 'undefined') return 'web-ssr';

@@ -3,11 +3,15 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { computeLiveSessionMetrics, type HydratedSessionSnapshot } from '@10k-soat/api-client';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  computeLiveSessionMetrics,
+  type HydratedSessionSnapshot,
+  type LocalFocusSession,
+} from '@10k-soat/api-client';
 import type { FocusMode } from '@10k-soat/contracts';
 import { formatTimerClock } from '@10k-soat/design-tokens';
-import { mobileApiClient } from '@/lib/api';
+import { mobileApiClient, mobileLocalTimer } from '@/lib/api';
 import { useMobileAuth } from '@/lib/auth-context';
 import { colors, radius, spacing, tabularNums } from '@/theme';
 import { ThemedText } from '@/components/themed-text';
@@ -26,6 +30,12 @@ const MODES: Array<{ value: FocusMode; label: string; defaultMins?: number }> = 
   { value: 'CUSTOM', label: 'Custom', defaultMins: 45 },
 ];
 
+function hapticLight() {
+  if (process.env.EXPO_OS === 'ios') {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  }
+}
+
 export function TimerScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
@@ -43,7 +53,19 @@ export function TimerScreen() {
   const [notes, setNotes] = useState(params.title ?? '');
   const [now, setNow] = useState(() => new Date());
   const [errorMsg, setErrorMsg] = useState('');
+  const [isCompleting, setIsCompleting] = useState(false);
+  const [localSession, setLocalSession] = useState<LocalFocusSession | null>(() =>
+    mobileLocalTimer.getSnapshot(),
+  );
   const celebratedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const unsub = mobileLocalTimer.subscribe((next) => setLocalSession(next));
+    void mobileLocalTimer.hydrate().then((restored) => {
+      if (restored) setLocalSession(restored);
+    });
+    return unsub;
+  }, []);
 
   useEffect(() => {
     if (params.skillId) setSelectedSkillId(params.skillId);
@@ -76,8 +98,13 @@ export function TimerScreen() {
     queryKey: ['active-session'],
     queryFn: () => mobileApiClient.getActiveSession(),
     enabled: hasToken,
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
+
+  useEffect(() => {
+    if (!activeQuery.isSuccess) return;
+    void mobileLocalTimer.hydrateFromServer(activeQuery.data.data ?? null);
+  }, [activeQuery.isSuccess, activeQuery.data]);
 
   useEffect(() => {
     if (!selectedSkillId && skillsQuery.data?.data?.[0]?.id) {
@@ -85,73 +112,127 @@ export function TimerScreen() {
     }
   }, [selectedSkillId, skillsQuery.data]);
 
-  const invalidate = async () => {
+  const invalidateDashboard = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['active-session'] }),
       queryClient.invalidateQueries({ queryKey: ['skills'] }),
+      queryClient.invalidateQueries({ queryKey: ['sessions'] }),
       queryClient.invalidateQueries({ queryKey: ['analytics-overview'] }),
+      queryClient.invalidateQueries({ queryKey: ['calendar-heatmap'] }),
+      queryClient.invalidateQueries({ queryKey: ['streaks'] }),
     ]);
   };
 
-  const startMutation = useMutation({
-    mutationFn: (opts?: { twoMinute?: boolean }) => {
-      const isTwoMin = Boolean(opts?.twoMinute);
-      const plannedMins = isTwoMin
-        ? 2
-        : mode === 'CUSTOM'
-          ? Math.max(1, Math.min(960, Number(customMinutes) || 45))
-          : MODES.find((m) => m.value === mode)?.defaultMins;
-      return mobileApiClient.startSession({
-        userSkillId: selectedSkillId,
-        mode: isTwoMin ? 'CUSTOM' : mode,
-        plannedDurationSeconds: plannedMins ? plannedMins * 60 : undefined,
-        idempotencyKey: `mob-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        notes: notes.trim() || (isTwoMin ? '2-Minute Rule starter' : undefined),
-      });
-    },
-    onSuccess: async () => {
-      if (process.env.EXPO_OS === 'ios') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-      }
-      setErrorMsg('');
-      await invalidate();
-    },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Failed to start'),
-  });
+  const skills = (skillsQuery.data?.data ?? []).filter((s) => s.status === 'ACTIVE');
 
-  const transitionMutation = useMutation({
-    mutationFn: async (
-      action: 'pause' | 'resume' | 'breakStart' | 'breakEnd' | 'complete' | 'discard',
-    ) => {
-      const active = activeQuery.data?.data;
-      if (!active) return;
-      switch (action) {
-        case 'pause':
-          return mobileApiClient.pauseSession(active.id);
-        case 'resume':
-          return mobileApiClient.resumeSession(active.id);
-        case 'breakStart':
-          return mobileApiClient.startBreak(active.id);
-        case 'breakEnd':
-          return mobileApiClient.endBreak(active.id);
-        case 'complete': {
-          const res = await mobileApiClient.completeSession(active.id);
-          if (process.env.EXPO_OS === 'ios') {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-          }
-          router.push(`/modals/create-journal?focusSessionId=${res.data.session.id}&userSkillId=${res.data.session.userSkillId}`);
-          return res;
-        }
-        case 'discard':
-          return mobileApiClient.discardSession(active.id);
+  const live = localSession
+    ? computeLiveSessionMetrics(
+        {
+          id: localSession.serverId ?? localSession.idempotencyKey,
+          userSkillId: localSession.userSkillId,
+          status: localSession.status,
+          events: localSession.events,
+        } satisfies HydratedSessionSnapshot,
+        now,
+      )
+    : null;
+
+  const activePlanned = localSession?.plannedDurationSeconds ?? null;
+  const isTwoMinuteSession = activePlanned === 120;
+  const twoMinuteComplete = Boolean(
+    localSession && live && isTwoMinuteSession && live.focusedSeconds >= 120,
+  );
+  const canComplete = Boolean(live && live.focusedSeconds >= 60);
+
+  useEffect(() => {
+    if (twoMinuteComplete && localSession && celebratedRef.current !== localSession.idempotencyKey) {
+      celebratedRef.current = localSession.idempotencyKey;
+      if (process.env.EXPO_OS === 'ios') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       }
-    },
-    onSuccess: async () => {
-      setErrorMsg('');
-      await invalidate();
-    },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Action failed'),
-  });
+    }
+  }, [twoMinuteComplete, localSession]);
+
+  const clockSeconds =
+    localSession && live
+      ? activePlanned
+        ? twoMinuteComplete
+          ? live.focusedSeconds
+          : Math.max(0, activePlanned - live.focusedSeconds)
+        : live.focusedSeconds
+      : mode === 'CUSTOM'
+        ? Math.max(1, Number(customMinutes) || 45) * 60
+        : (MODES.find((m) => m.value === mode)?.defaultMins ?? 0) * 60;
+
+  const ringPercent =
+    localSession && live
+      ? activePlanned
+        ? Math.min(100, (live.focusedSeconds / activePlanned) * 100)
+        : Math.min(100, ((live.focusedSeconds % 3600) / 3600) * 100)
+      : 0;
+
+  // Instant 0ms local start; syncs to backend asynchronously in background.
+  const handleStart = (opts?: { twoMinute?: boolean }) => {
+    setErrorMsg('');
+    const skill = skills.find((s) => s.id === selectedSkillId);
+    if (!skill) {
+      setErrorMsg('Please select a skill first.');
+      return;
+    }
+    const isTwoMin = Boolean(opts?.twoMinute);
+    const plannedMins = isTwoMin
+      ? 2
+      : mode === 'CUSTOM'
+        ? Math.max(1, Math.min(960, Number(customMinutes) || 45))
+        : MODES.find((m) => m.value === mode)?.defaultMins;
+
+    if (process.env.EXPO_OS === 'ios') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    }
+    void mobileLocalTimer.start({
+      userSkillId: skill.id,
+      skillName: skill.displayName,
+      skillColorHex: skill.colorHex,
+      mode: isTwoMin ? 'CUSTOM' : mode,
+      plannedDurationSeconds: plannedMins ? plannedMins * 60 : null,
+      idempotencyKey: `mob-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      notes: notes.trim() || (isTwoMin ? '2-Minute Rule starter' : null),
+    });
+  };
+
+  // Instant 0ms local transitions — zero spinners!
+  const handleTransition = (action: 'pause' | 'resume' | 'breakStart' | 'breakEnd') => {
+    setErrorMsg('');
+    hapticLight();
+    void mobileLocalTimer.transition(action);
+  };
+
+  const handleDiscard = () => {
+    setErrorMsg('');
+    hapticLight();
+    void mobileLocalTimer.discard();
+  };
+
+  const handleComplete = async () => {
+    if (!localSession || isCompleting) return;
+    setErrorMsg('');
+    setIsCompleting(true);
+    try {
+      const res = await mobileLocalTimer.complete({ notes: notes.trim() || undefined });
+      if (process.env.EXPO_OS === 'ios') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      }
+      await invalidateDashboard();
+      if (res.status === 'completed') {
+        router.push(`/modals/create-journal?focusSessionId=${res.sessionId}&userSkillId=${res.userSkillId}`);
+      }
+      setNotes('');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to complete session');
+    } finally {
+      setIsCompleting(false);
+    }
+  };
 
   if (!hasToken) {
     return (
@@ -166,60 +247,13 @@ export function TimerScreen() {
     );
   }
 
-  const active = activeQuery.data?.data;
-  const live = active
-    ? computeLiveSessionMetrics(
-        {
-          id: active.id,
-          userSkillId: active.userSkillId,
-          status: active.status,
-          events: active.events.map((e) => ({ eventType: e.eventType, occurredAt: e.occurredAt })),
-        } satisfies HydratedSessionSnapshot,
-        now,
-      )
-    : null;
-
-  const activePlanned = active?.plannedDurationSeconds ?? null;
-  const isTwoMinuteSession = activePlanned === 120;
-  const twoMinuteComplete = Boolean(
-    active && live && isTwoMinuteSession && live.focusedSeconds >= 120,
-  );
-  useEffect(() => {
-    if (twoMinuteComplete && active && celebratedRef.current !== active.id) {
-      celebratedRef.current = active.id;
-      if (process.env.EXPO_OS === 'ios') {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      }
-    }
-  }, [twoMinuteComplete, active]);
-
-  const clockSeconds =
-    active && live
-      ? activePlanned
-        ? twoMinuteComplete
-          ? live.focusedSeconds
-          : Math.max(0, activePlanned - live.focusedSeconds)
-        : live.focusedSeconds
-      : mode === 'CUSTOM'
-        ? Math.max(1, Number(customMinutes) || 45) * 60
-        : (MODES.find((m) => m.value === mode)?.defaultMins ?? 0) * 60;
-
-  const ringPercent =
-    active && live
-      ? activePlanned
-        ? Math.min(100, (live.focusedSeconds / activePlanned) * 100)
-        : Math.min(100, ((live.focusedSeconds % 3600) / 3600) * 100)
-      : 0;
-
-  const skills = (skillsQuery.data?.data ?? []).filter((s) => s.status === 'ACTIVE');
-
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ padding: spacing.base, gap: spacing.md, paddingBottom: spacing.xxl }}
     >
-      {!active ? (
+      {!localSession ? (
         <Card style={{ gap: spacing.md, alignItems: 'center' }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'center' }}>
             {MODES.map((m) => (
@@ -276,6 +310,7 @@ export function TimerScreen() {
                     paddingHorizontal: spacing.md,
                     paddingVertical: spacing.xs + 2,
                     borderRadius: radius.md,
+                    borderCurve: 'continuous',
                     borderWidth: 1,
                     borderColor: selectedSkillId === s.id ? colors.green500 : colors.borderDefault,
                     backgroundColor: selectedSkillId === s.id ? colors.green50 : colors.bgSurface,
@@ -297,12 +332,6 @@ export function TimerScreen() {
               onChangeText={setNotes}
             />
           </View>
-
-          {errorMsg ? (
-            <ThemedText variant="caption" selectable style={{ color: colors.danger600 }}>
-              {errorMsg}
-            </ThemedText>
-          ) : null}
 
           <View
             style={{
@@ -329,17 +358,21 @@ export function TimerScreen() {
               title="Start 2-Min Spark"
               size="sm"
               disabled={!selectedSkillId}
-              loading={startMutation.isPending}
-              onPress={() => startMutation.mutate({ twoMinute: true })}
+              onPress={() => handleStart({ twoMinute: true })}
             />
           </View>
+
+          {errorMsg ? (
+            <ThemedText variant="caption" selectable style={{ color: colors.danger600 }}>
+              {errorMsg}
+            </ThemedText>
+          ) : null}
 
           <View style={{ width: '100%', gap: spacing.sm }}>
             <Button
               title="Start Focus Session"
               disabled={!selectedSkillId}
-              loading={startMutation.isPending}
-              onPress={() => startMutation.mutate(undefined)}
+              onPress={() => handleStart()}
             />
             <Button
               title="Add Manual Session"
@@ -351,9 +384,28 @@ export function TimerScreen() {
       ) : (
         <Card style={{ gap: spacing.md, alignItems: 'center' }}>
           <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <Badge label={active.mode.replace('_', ' ')} tone="green" />
+            <Badge label={localSession.mode.replace('_', ' ')} tone="neutral" />
             {isTwoMinuteSession ? <Badge label="2-Min Rule" tone="green" /> : null}
-            <Badge label={live?.phase ?? active.status} tone={live?.phase === 'FOCUSED' ? 'green' : 'amber'} />
+            <Badge
+              label={
+                live?.phase === 'BREAK'
+                  ? 'On Break'
+                  : live?.phase === 'PAUSED'
+                    ? 'Paused'
+                    : 'Focusing'
+              }
+              tone={live?.phase === 'FOCUSED' ? 'green' : 'amber'}
+            />
+            <Badge
+              label={
+                localSession.syncStatus === 'syncing'
+                  ? 'Syncing'
+                  : localSession.syncStatus === 'synced'
+                    ? 'Synced'
+                    : 'Saved locally'
+              }
+              tone={localSession.syncStatus === 'synced' ? 'green' : 'neutral'}
+            />
           </View>
 
           {twoMinuteComplete ? (
@@ -372,42 +424,48 @@ export function TimerScreen() {
                 variant="caption"
                 style={{ color: colors.green700, fontWeight: '600', textAlign: 'center' }}
               >
-                2-Minute Spark Complete! Keep flowing or Complete &amp; Save.
+                2-Minute Spark Complete! Keep flowing or Finish &amp; Save.
               </ThemedText>
             </View>
           ) : null}
 
-          <ThemedText variant="headline">
-            {active.userSkill.customName ?? active.userSkill.skill.name}
-          </ThemedText>
+          <ThemedText variant="headline">{localSession.skillName}</ThemedText>
 
           <CircularTimer
             percent={ringPercent}
-            color={live?.phase === 'BREAK' ? colors.amber600 : colors.green500}
+            color={
+              live?.phase === 'BREAK'
+                ? colors.amber600
+                : live?.phase === 'PAUSED'
+                  ? colors.textMuted
+                  : colors.green500
+            }
           >
-            <ThemedText variant="micro">{live?.phase}</ThemedText>
+            <ThemedText variant="micro">
+              {live?.phase === 'BREAK' ? 'BREAK' : live?.phase === 'PAUSED' ? 'PAUSED' : 'FOCUSING'}
+            </ThemedText>
             <ThemedText variant="display" style={tabularNums}>
               {formatTimerClock(clockSeconds)}
             </ThemedText>
             <ThemedText variant="micro" style={tabularNums}>
-              Focused {formatTimerClock(live?.focusedSeconds ?? 0)}
+              Elapsed {formatTimerClock(live?.focusedSeconds ?? 0)}
             </ThemedText>
           </CircularTimer>
 
           <View style={{ flexDirection: 'row', gap: spacing.sm, width: '100%' }}>
-            <View style={{ flex: 1, padding: spacing.sm, backgroundColor: colors.bgSubtle, borderRadius: radius.md, alignItems: 'center' }}>
+            <View style={{ flex: 1, padding: spacing.sm, backgroundColor: colors.bgSubtle, borderRadius: radius.md, borderCurve: 'continuous', alignItems: 'center' }}>
               <ThemedText variant="micro">Focused</ThemedText>
-              <ThemedText variant="bodyMedium" style={tabularNums}>
+              <ThemedText variant="bodyMedium" style={[{ color: colors.green700 }, tabularNums]}>
                 {formatTimerClock(live?.focusedSeconds ?? 0)}
               </ThemedText>
             </View>
-            <View style={{ flex: 1, padding: spacing.sm, backgroundColor: colors.bgSubtle, borderRadius: radius.md, alignItems: 'center' }}>
+            <View style={{ flex: 1, padding: spacing.sm, backgroundColor: colors.bgSubtle, borderRadius: radius.md, borderCurve: 'continuous', alignItems: 'center' }}>
               <ThemedText variant="micro">Paused</ThemedText>
               <ThemedText variant="bodyMedium" style={tabularNums}>
                 {formatTimerClock(live?.pausedSeconds ?? 0)}
               </ThemedText>
             </View>
-            <View style={{ flex: 1, padding: spacing.sm, backgroundColor: colors.bgSubtle, borderRadius: radius.md, alignItems: 'center' }}>
+            <View style={{ flex: 1, padding: spacing.sm, backgroundColor: colors.bgSubtle, borderRadius: radius.md, borderCurve: 'continuous', alignItems: 'center' }}>
               <ThemedText variant="micro">Break</ThemedText>
               <ThemedText variant="bodyMedium" style={tabularNums}>
                 {formatTimerClock(live?.breakSeconds ?? 0)}
@@ -428,43 +486,48 @@ export function TimerScreen() {
                   <Button
                     title="Pause"
                     variant="secondary"
-                    loading={transitionMutation.isPending}
-                    onPress={() => transitionMutation.mutate('pause')}
+                    onPress={() => handleTransition('pause')}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Button
                     title="Break"
-                    variant="secondary"
-                    loading={transitionMutation.isPending}
-                    onPress={() => transitionMutation.mutate('breakStart')}
+                    variant="subtle"
+                    onPress={() => handleTransition('breakStart')}
                   />
                 </View>
               </View>
             ) : live?.phase === 'PAUSED' ? (
               <Button
                 title="Resume"
-                loading={transitionMutation.isPending}
-                onPress={() => transitionMutation.mutate('resume')}
+                variant="secondary"
+                onPress={() => handleTransition('resume')}
               />
             ) : live?.phase === 'BREAK' ? (
               <Button
                 title="End Break"
-                loading={transitionMutation.isPending}
-                onPress={() => transitionMutation.mutate('breakEnd')}
+                variant="secondary"
+                onPress={() => handleTransition('breakEnd')}
               />
             ) : null}
 
             <Button
-              title="Complete Session"
-              loading={transitionMutation.isPending}
-              onPress={() => transitionMutation.mutate('complete')}
+              title="Finish & Save"
+              disabled={!canComplete}
+              loading={isCompleting}
+              onPress={() => void handleComplete()}
             />
+
+            {!canComplete ? (
+              <ThemedText variant="micro" style={{ textAlign: 'center' }}>
+                Save unlocks after 1 minute of focused time
+              </ThemedText>
+            ) : null}
+
             <Button
-              title="Discard"
-              variant="danger"
-              loading={transitionMutation.isPending}
-              onPress={() => transitionMutation.mutate('discard')}
+              title="Discard Session"
+              variant="subtle"
+              onPress={handleDiscard}
             />
           </View>
         </Card>
