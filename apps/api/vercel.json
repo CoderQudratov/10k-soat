@@ -7,7 +7,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 30,
-      "includeFiles": "{dist/**,../../packages/database/dist/**}"
+      "includeFiles": "{dist/**,../../packages/database/dist/**,../../packages/contracts/dist/**,../../packages/domain/dist/**}"
     }
   },
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }]

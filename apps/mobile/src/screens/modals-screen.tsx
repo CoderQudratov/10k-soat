@@ -1,12 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { FocusMode } from '@10k-soat/contracts';
 import { mobileApiClient } from '@/lib/api';
-import { colors, spacing } from '@/theme';
+import { useMobileAuth } from '@/lib/auth-context';
+import { colors, radius, spacing } from '@/theme';
 import { ThemedText } from '@/components/themed-text';
 import { Input } from '@/components/input';
 import { Button } from '@/components/button';
+
+const SESSION_MODES: Array<{ value: FocusMode; label: string }> = [
+  { value: 'DEEP_WORK', label: 'Deep Work' },
+  { value: 'POMODORO', label: 'Pomodoro' },
+  { value: 'FLOWTIME', label: 'Flowtime' },
+  { value: 'STOPWATCH', label: 'Stopwatch' },
+  { value: 'CUSTOM', label: 'Custom' },
+];
+
+function makeClientKey(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 export function CreateSkillSheet() {
   const router = useRouter();
@@ -93,7 +107,11 @@ export function CreateSkillSheet() {
 export function AddSessionSheet() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const params = useLocalSearchParams<{ userSkillId?: string }>();
+  const { isOnline, submitOffline } = useMobileAuth();
 
+  const [selectedSkillId, setSelectedSkillId] = useState(params.userSkillId ?? '');
+  const [mode, setMode] = useState<FocusMode>('DEEP_WORK');
   const [durationMinutes, setDurationMinutes] = useState('45');
   const [notes, setNotes] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -103,29 +121,53 @@ export function AddSessionSheet() {
     queryFn: () => mobileApiClient.listUserSkills(),
   });
 
-  const firstSkillId = skillsQuery.data?.data?.[0]?.id ?? '';
+  const skills = (skillsQuery.data?.data ?? []).filter((s) => s.status === 'ACTIVE');
+
+  useEffect(() => {
+    if (!selectedSkillId && skills[0]?.id) {
+      setSelectedSkillId(skills[0].id);
+    }
+  }, [selectedSkillId, skills]);
 
   const mutation = useMutation({
+    networkMode: 'always',
     mutationFn: () => {
       const mins = Math.max(1, Number(durationMinutes) || 30);
       const end = new Date();
       const start = new Date(end.getTime() - mins * 60 * 1000);
-      return mobileApiClient.createManualSession({
-        userSkillId: firstSkillId,
-        mode: 'CUSTOM',
+      const idempotencyKey = makeClientKey('mob-manual');
+      const payload = {
+        userSkillId: selectedSkillId,
+        mode,
         startedAt: start.toISOString(),
         endedAt: end.toISOString(),
         breakSeconds: 0,
         pausedSeconds: 0,
-        idempotencyKey: `mob-manual-${Date.now()}`,
+        idempotencyKey,
         notes: notes.trim() || undefined,
-      });
+      };
+      return submitOffline(
+        {
+          clientMutationId: idempotencyKey,
+          operation: 'MANUAL_SESSION_CREATE',
+          clientTimestamp: new Date().toISOString(),
+          payload,
+        },
+        () => mobileApiClient.createManualSession(payload),
+      );
     },
-    onSuccess: async () => {
+    onSuccess: async (res) => {
+      if (res.status === 'queued') {
+        router.back();
+        return;
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['skills'] }),
         queryClient.invalidateQueries({ queryKey: ['sessions'] }),
         queryClient.invalidateQueries({ queryKey: ['analytics-overview'] }),
+        queryClient.invalidateQueries({ queryKey: ['calendar-heatmap'] }),
+        queryClient.invalidateQueries({ queryKey: ['goals'] }),
+        queryClient.invalidateQueries({ queryKey: ['streaks'] }),
       ]);
       router.back();
     },
@@ -138,9 +180,79 @@ export function AddSessionSheet() {
       contentContainerStyle={{ padding: spacing.base, gap: spacing.md }}
     >
       <ThemedText variant="title">Log Practice Session</ThemedText>
-      <ThemedText variant="subhead">
-        Skill: {skillsQuery.data?.data?.[0]?.displayName ?? 'Create a skill first'}
-      </ThemedText>
+
+      <View style={{ gap: spacing.xs }}>
+        <ThemedText variant="caption" style={{ color: colors.textPrimary, fontWeight: '600' }}>
+          Skill
+        </ThemedText>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View style={{ flexDirection: 'row', gap: spacing.xs }}>
+            {skills.length === 0 ? (
+              <ThemedText variant="subhead">Create a skill first</ThemedText>
+            ) : (
+              skills.map((s) => {
+                const active = selectedSkillId === s.id;
+                return (
+                  <Pressable
+                    key={s.id}
+                    onPress={() => setSelectedSkillId(s.id)}
+                    style={{
+                      paddingHorizontal: spacing.md,
+                      paddingVertical: spacing.xs + 2,
+                      borderRadius: radius.full,
+                      borderWidth: 1,
+                      borderColor: active ? colors.green500 : colors.borderDefault,
+                      backgroundColor: active ? colors.green50 : colors.bgSurface,
+                    }}
+                  >
+                    <ThemedText
+                      variant="caption"
+                      style={{ color: active ? colors.green700 : colors.textSecondary, fontWeight: '600' }}
+                    >
+                      {s.displayName}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })
+            )}
+          </View>
+        </ScrollView>
+      </View>
+
+      <View style={{ gap: spacing.xs }}>
+        <ThemedText variant="caption" style={{ color: colors.textPrimary, fontWeight: '600' }}>
+          Focus Method
+        </ThemedText>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View style={{ flexDirection: 'row', gap: spacing.xs }}>
+            {SESSION_MODES.map((m) => {
+              const active = mode === m.value;
+              return (
+                <Pressable
+                  key={m.value}
+                  onPress={() => setMode(m.value)}
+                  style={{
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.xs + 2,
+                    borderRadius: radius.full,
+                    borderWidth: 1,
+                    borderColor: active ? colors.green500 : colors.borderDefault,
+                    backgroundColor: active ? colors.green50 : colors.bgSurface,
+                  }}
+                >
+                  <ThemedText
+                    variant="caption"
+                    style={{ color: active ? colors.green700 : colors.textSecondary, fontWeight: '600' }}
+                  >
+                    {m.label}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
+          </View>
+        </ScrollView>
+      </View>
+
       <Input
         label="Focused Duration (Minutes)"
         value={durationMinutes}
@@ -148,6 +260,22 @@ export function AddSessionSheet() {
         keyboardType="numeric"
       />
       <Input label="Notes" value={notes} onChangeText={setNotes} placeholder="What did you practice?" multiline />
+      {!isOnline ? (
+        <View
+          style={{
+            borderRadius: radius.md,
+            backgroundColor: '#FFF8E6',
+            borderWidth: 1,
+            borderColor: '#F5DFA6',
+            padding: spacing.sm,
+          }}
+        >
+          <ThemedText variant="caption" style={{ color: '#8A5A00' }}>
+            You are offline. This session will be saved locally and synced automatically when you
+            reconnect.
+          </ThemedText>
+        </View>
+      ) : null}
       {errorMsg ? (
         <ThemedText variant="caption" selectable style={{ color: colors.danger600 }}>
           {errorMsg}
@@ -155,7 +283,7 @@ export function AddSessionSheet() {
       ) : null}
       <Button
         title="Save Session"
-        disabled={!firstSkillId}
+        disabled={!selectedSkillId}
         loading={mutation.isPending}
         onPress={() => mutation.mutate()}
       />
@@ -167,24 +295,47 @@ export function CreateJournalSheet() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ focusSessionId?: string; userSkillId?: string }>();
+  const { isOnline, submitOffline } = useMobileAuth();
 
+  const [selectedSkillId, setSelectedSkillId] = useState(params.userSkillId ?? '');
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [outcomes, setOutcomes] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
+  const skillsQuery = useQuery({
+    queryKey: ['skills'],
+    queryFn: () => mobileApiClient.listUserSkills(),
+  });
+  const skills = skillsQuery.data?.data ?? [];
+
   const mutation = useMutation({
-    mutationFn: () =>
-      mobileApiClient.createJournal({
-        userSkillId: params.userSkillId,
+    networkMode: 'always',
+    mutationFn: () => {
+      const idempotencyKey = makeClientKey('mob-journal');
+      const payload = {
+        userSkillId: selectedSkillId || undefined,
         focusSessionId: params.focusSessionId,
         title: title.trim(),
         notes: notes.trim(),
         outcomes: outcomes.trim() || undefined,
         tags: [],
-      }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['journals'] });
+        idempotencyKey,
+      };
+      return submitOffline(
+        {
+          clientMutationId: idempotencyKey,
+          operation: 'JOURNAL_CREATE',
+          clientTimestamp: new Date().toISOString(),
+          payload,
+        },
+        () => mobileApiClient.createJournal(payload),
+      );
+    },
+    onSuccess: async (res) => {
+      if (res.status !== 'queued') {
+        await queryClient.invalidateQueries({ queryKey: ['journals'] });
+      }
       router.back();
     },
     onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Save failed'),
@@ -196,9 +347,80 @@ export function CreateJournalSheet() {
       contentContainerStyle={{ padding: spacing.base, gap: spacing.md }}
     >
       <ThemedText variant="title">New Journal Note</ThemedText>
+
+      {skills.length > 0 ? (
+        <View style={{ gap: spacing.xs }}>
+          <ThemedText variant="caption" style={{ color: colors.textPrimary, fontWeight: '600' }}>
+            Skill (Optional)
+          </ThemedText>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View style={{ flexDirection: 'row', gap: spacing.xs }}>
+              <Pressable
+                onPress={() => setSelectedSkillId('')}
+                style={{
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: spacing.xs + 2,
+                  borderRadius: radius.full,
+                  borderWidth: 1,
+                  borderColor: !selectedSkillId ? colors.green500 : colors.borderDefault,
+                  backgroundColor: !selectedSkillId ? colors.green50 : colors.bgSurface,
+                }}
+              >
+                <ThemedText
+                  variant="caption"
+                  style={{ color: !selectedSkillId ? colors.green700 : colors.textSecondary, fontWeight: '600' }}
+                >
+                  None
+                </ThemedText>
+              </Pressable>
+              {skills.map((s) => {
+                const active = selectedSkillId === s.id;
+                return (
+                  <Pressable
+                    key={s.id}
+                    onPress={() => setSelectedSkillId(s.id)}
+                    style={{
+                      paddingHorizontal: spacing.md,
+                      paddingVertical: spacing.xs + 2,
+                      borderRadius: radius.full,
+                      borderWidth: 1,
+                      borderColor: active ? colors.green500 : colors.borderDefault,
+                      backgroundColor: active ? colors.green50 : colors.bgSurface,
+                    }}
+                  >
+                    <ThemedText
+                      variant="caption"
+                      style={{ color: active ? colors.green700 : colors.textSecondary, fontWeight: '600' }}
+                    >
+                      {s.displayName}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </ScrollView>
+        </View>
+      ) : null}
+
       <Input label="Title" value={title} onChangeText={setTitle} placeholder="Key breakthrough..." />
       <Input label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="What did you learn?" />
       <Input label="Outcomes (Optional)" value={outcomes} onChangeText={setOutcomes} multiline />
+      {!isOnline ? (
+        <View
+          style={{
+            borderRadius: radius.md,
+            backgroundColor: '#FFF8E6',
+            borderWidth: 1,
+            borderColor: '#F5DFA6',
+            padding: spacing.sm,
+          }}
+        >
+          <ThemedText variant="caption" style={{ color: '#8A5A00' }}>
+            You are offline. This journal note will be saved locally and synced automatically when
+            you reconnect.
+          </ThemedText>
+        </View>
+      ) : null}
       {errorMsg ? (
         <View>
           <ThemedText variant="caption" selectable style={{ color: colors.danger600 }}>

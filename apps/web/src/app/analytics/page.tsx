@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Flame, Plus, Target } from 'lucide-react';
+import { BarChart3, Flame, Plus, Target, Trash2 } from 'lucide-react';
 import type { GoalType } from '@10k-soat/contracts';
 import { formatDuration } from '@10k-soat/design-tokens';
 import { useApi } from '@/providers/app-providers';
@@ -62,6 +62,13 @@ export default function AnalyticsPage() {
     onSuccess: async () => {
       setGoalModalOpen(false);
       setGoalTitle('');
+      await queryClient.invalidateQueries({ queryKey: ['goals'] });
+    },
+  });
+
+  const deleteGoalMutation = useMutation({
+    mutationFn: (id: string) => client.deleteGoal(id),
+    onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
     },
   });
@@ -224,7 +231,19 @@ export default function AnalyticsPage() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[13px] font-semibold text-[#161B22]">{g.title}</span>
-                      <Badge tone={g.progress.isMet ? 'green' : 'neutral'}>{g.type}</Badge>
+                      <div className="flex items-center gap-1.5">
+                        <Badge tone={g.progress.isMet ? 'green' : 'neutral'}>{g.type}</Badge>
+                        <button
+                          type="button"
+                          aria-label={`Delete goal ${g.title}`}
+                          title="Delete goal"
+                          disabled={deleteGoalMutation.isPending}
+                          onClick={() => deleteGoalMutation.mutate(g.id)}
+                          className="rounded-md p-1 text-[#8B949E] hover:bg-[#FEF2F2] hover:text-[#DC2626] transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <div className="flex justify-between text-[12px] text-[#57606A] tabular-nums">
                       <span>

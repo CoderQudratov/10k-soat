@@ -21,7 +21,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 
 export function HomeScreen() {
   const router = useRouter();
-  const { hasToken } = useMobileAuth();
+  const { hasToken, isOnline, pendingCount, syncState, syncNow } = useMobileAuth();
 
   const meQuery = useQuery({
     queryKey: ['me'],
@@ -194,6 +194,46 @@ export function HomeScreen() {
             <ThemedText variant="caption">{formatHeaderDate()}</ThemedText>
           </View>
         </View>
+
+        {/* Offline / Pending Sync Banner */}
+        {!isOnline || pendingCount > 0 ? (
+          <Card
+            style={{
+              backgroundColor: isOnline ? colors.green50 : '#FFF8E6',
+              borderColor: isOnline ? colors.green100 : '#F5DFA6',
+              gap: spacing.xs,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+              <Ionicons
+                name={isOnline ? 'sync-outline' : 'cloud-offline-outline'}
+                size={16}
+                color={isOnline ? colors.green700 : '#8A5A00'}
+              />
+              <ThemedText
+                variant="caption"
+                style={{
+                  flex: 1,
+                  color: isOnline ? colors.green700 : '#8A5A00',
+                  fontWeight: '600',
+                }}
+              >
+                {isOnline
+                  ? syncState === 'error'
+                    ? `${pendingCount} offline change${pendingCount === 1 ? '' : 's'} could not sync yet.`
+                    : `Syncing ${pendingCount} offline change${pendingCount === 1 ? '' : 's'}…`
+                  : `You are offline. Showing cached data${
+                      pendingCount > 0
+                        ? ` · ${pendingCount} waiting to sync`
+                        : ''
+                    }.`}
+              </ThemedText>
+            </View>
+            {isOnline && syncState === 'error' ? (
+              <Button title="Retry Sync" size="sm" variant="secondary" onPress={() => void syncNow()} />
+            ) : null}
+          </Card>
+        ) : null}
 
         {/* Active Session Banner */}
         {activeSessionQuery.data?.data ? (

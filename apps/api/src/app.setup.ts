@@ -44,7 +44,7 @@ export function configureApp(app: NestExpressApplication) {
   const corsOrigins = config
     .get('CORS_ORIGINS', { infer: true })
     .split(',')
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   app.enableCors({

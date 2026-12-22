@@ -9,6 +9,7 @@ build/
 out/
 .turbo/
 .expo/
+.vercel/
 *.tsbuildinfo
 
 # Environment files

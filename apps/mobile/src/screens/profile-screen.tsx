@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { mobileApiClient, mobileSyncQueue } from '@/lib/api';
-import { useMobileAuth } from '@/lib/auth-context';
-import { getOrCreateMobileDeviceIdentifier } from '@/lib/sync-storage';
+import { mobileApiClient } from '@/lib/api';
+import { resolveMobileDeviceId, useMobileAuth } from '@/lib/auth-context';
 import { colors, spacing } from '@/theme';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/card';
@@ -15,12 +14,11 @@ import { EmptyState, LoadingState } from '@/components/states';
 export function ProfileScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { hasToken, signOut } = useMobileAuth();
+  const { hasToken, isOnline, pendingCount, syncState, syncNow, signOut } = useMobileAuth();
 
   const [displayName, setDisplayName] = useState('');
   const [timezone, setTimezone] = useState('UTC');
   const [syncStatus, setSyncStatus] = useState('');
-  const [pendingCount, setPendingCount] = useState(0);
 
   const meQuery = useQuery({
     queryKey: ['me'],
@@ -35,10 +33,6 @@ export function ProfileScreen() {
     setTimezone(p.timezone || 'UTC');
   }, [meQuery.data]);
 
-  useEffect(() => {
-    mobileSyncQueue.pendingCount().then(setPendingCount);
-  }, []);
-
   const saveMutation = useMutation({
     mutationFn: () =>
       mobileApiClient.updateProfile({
@@ -50,21 +44,12 @@ export function ProfileScreen() {
 
   const syncMutation = useMutation({
     mutationFn: async () => {
-      const deviceIdentifier = await getOrCreateMobileDeviceIdentifier();
-      const platform = Platform.OS === 'ios' ? 'IOS' : Platform.OS === 'android' ? 'ANDROID' : 'WEB';
-      const dev = await mobileApiClient.registerDevice({
-        deviceIdentifier,
-        platform,
-        name: `10K SOAT (${Platform.OS})`,
-      });
-      const push = await mobileSyncQueue.flush(dev.data.id);
-      await mobileApiClient.pullSync({ deviceId: dev.data.id });
-      const rem = await mobileSyncQueue.pendingCount();
-      setPendingCount(rem);
-      return push.receipts.length;
+      await syncNow();
+      const deviceId = await resolveMobileDeviceId();
+      await mobileApiClient.pullSync({ deviceId });
     },
-    onSuccess: async (pushed) => {
-      setSyncStatus(`Synced cleanly (${pushed} pushed)`);
+    onSuccess: async () => {
+      setSyncStatus('Synced cleanly');
       await queryClient.invalidateQueries();
     },
     onError: (err) => setSyncStatus(err instanceof Error ? err.message : 'Sync failed'),
@@ -109,7 +94,10 @@ export function ProfileScreen() {
 
           <Card style={{ gap: spacing.sm }}>
             <ThemedText variant="headline">Cross-Device Sync</ThemedText>
-            <ThemedText variant="subhead">Offline queue: {pendingCount} pending</ThemedText>
+            <ThemedText variant="subhead">
+              {isOnline ? 'Online' : 'Offline'} · Offline queue: {pendingCount} pending
+              {syncState === 'syncing' ? ' (syncing…)' : ''}
+            </ThemedText>
             {syncStatus ? (
               <ThemedText variant="caption" style={{ color: colors.green700 }}>
                 {syncStatus}
@@ -118,7 +106,8 @@ export function ProfileScreen() {
             <Button
               title="Sync Now"
               variant="secondary"
-              loading={syncMutation.isPending}
+              disabled={!isOnline}
+              loading={syncMutation.isPending || syncState === 'syncing'}
               onPress={() => syncMutation.mutate()}
             />
           </Card>
