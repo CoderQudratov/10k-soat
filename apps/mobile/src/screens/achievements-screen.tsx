@@ -28,7 +28,7 @@ export function AchievementsScreen() {
           <LoadingState />
         ) : query.isError ? (
           <ErrorState onRetry={() => query.refetch()} />
-        ) : null
+        ) : undefined
       }
       renderItem={({ item }) => (
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, opacity: item.unlocked ? 1 : 0.72 }}>

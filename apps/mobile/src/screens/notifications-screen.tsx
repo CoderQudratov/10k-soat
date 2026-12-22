@@ -67,7 +67,7 @@ export function NotificationsScreen() {
             title="All caught up"
             description="Milestones and achievement alerts will appear here."
           />
-        ) : null
+        ) : undefined
       }
       renderItem={({ item }) => (
         <Card

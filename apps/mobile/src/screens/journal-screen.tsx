@@ -34,7 +34,9 @@ export function JournalScreen() {
       data={entries}
       keyExtractor={(item) => item.id}
       contentInsetAdjustmentBehavior="automatic"
-      refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => query.refetch()} />}
+      refreshControl={
+        <RefreshControl refreshing={query.isRefetching} onRefresh={() => { void query.refetch(); }} />
+      }
       contentContainerStyle={{ padding: spacing.base, gap: spacing.md, paddingBottom: spacing.xxl }}
       ListHeaderComponent={
         <View style={{ gap: spacing.sm }}>
@@ -49,7 +51,7 @@ export function JournalScreen() {
             title="No journal notes yet"
             description="Record key insights and learning outcomes from your sessions."
           />
-        ) : null
+        ) : undefined
       }
       renderItem={({ item }) => (
         <Card style={{ gap: spacing.xs }}>

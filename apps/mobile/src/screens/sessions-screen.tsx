@@ -28,7 +28,9 @@ export function SessionHistoryScreen() {
       data={items}
       keyExtractor={(item) => item.id}
       contentInsetAdjustmentBehavior="automatic"
-      refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => query.refetch()} />}
+      refreshControl={
+        <RefreshControl refreshing={query.isRefetching} onRefresh={() => { void query.refetch(); }} />
+      }
       contentContainerStyle={{ padding: spacing.base, gap: spacing.sm, paddingBottom: spacing.xxl }}
       ListHeaderComponent={
         <View style={{ gap: spacing.sm, marginBottom: spacing.xs }}>
@@ -47,7 +49,7 @@ export function SessionHistoryScreen() {
             title="No sessions yet"
             description="Start a focus timer or log a completed practice block."
           />
-        ) : null
+        ) : undefined
       }
       ListFooterComponent={
         query.hasNextPage ? (
@@ -58,7 +60,7 @@ export function SessionHistoryScreen() {
             onPress={() => query.fetchNextPage()}
             style={{ marginTop: spacing.sm }}
           />
-        ) : null
+        ) : undefined
       }
       renderItem={({ item, index }) => {
         const skillName = item.userSkill?.customName ?? item.userSkill?.skill.name ?? 'Skill';

@@ -197,7 +197,12 @@ export function PlannerScreen() {
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       refreshControl={
-        <RefreshControl refreshing={tasksQuery.isRefetching} onRefresh={() => tasksQuery.refetch()} />
+        <RefreshControl
+          refreshing={tasksQuery.isRefetching}
+          onRefresh={() => {
+            void tasksQuery.refetch();
+          }}
+        />
       }
       contentContainerStyle={{ padding: spacing.base, gap: spacing.md, paddingBottom: spacing.xxl }}
     >

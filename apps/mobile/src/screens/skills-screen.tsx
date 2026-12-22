@@ -50,7 +50,12 @@ export function SkillsScreen() {
       keyExtractor={(item) => item.id}
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={
-        <RefreshControl refreshing={skillsQuery.isRefetching} onRefresh={() => skillsQuery.refetch()} />
+        <RefreshControl
+          refreshing={skillsQuery.isRefetching}
+          onRefresh={() => {
+            void skillsQuery.refetch();
+          }}
+        />
       }
       contentContainerStyle={{ padding: spacing.base, gap: spacing.md, paddingBottom: spacing.xxl }}
       ListHeaderComponent={
@@ -83,7 +88,7 @@ export function SkillsScreen() {
             actionTitle="Create First Skill"
             onAction={() => router.push('/modals/create-skill')}
           />
-        ) : null
+        ) : undefined
       }
       renderItem={({ item }) => (
         <Pressable onPress={() => router.push(`/skills/${item.id}`)}>
