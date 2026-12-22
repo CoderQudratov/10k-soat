@@ -23,7 +23,12 @@ import {
   formatLocalDateKey,
   shiftDateKey,
 } from '@10k-soat/design-tokens';
-import { buildWeeklyTaskPlan, parseQuickTaskInput } from '@10k-soat/domain';
+import {
+  buildWeeklyTaskPlan,
+  decodeTaskDescription,
+  encodeTaskDescription,
+  parseQuickTaskInput,
+} from '@10k-soat/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createOfflineQueryFn, generateUuid, getDesktopBridge } from '../lib/desktop-runtime.js';
 import { Link, useRouter } from '../lib/router.js';
@@ -93,7 +98,7 @@ export function DashboardPage() {
   const tasksQuery = useQuery({
     queryKey: ['tasks', 'all'],
     enabled: hasToken,
-    queryFn: createOfflineQueryFn('tasks', 'all', () => client.listTasks({ limit: 150 })),
+    queryFn: createOfflineQueryFn('tasks', 'all', () => client.listTasks({ limit: 100 })),
   });
 
   const user = meQuery.data?.data;
@@ -133,18 +138,26 @@ export function DashboardPage() {
     const parsed = parseQuickTaskInput(raw, todayKey);
     const idempotencyKey = generateUuid();
     const finalDate = parsed.plannedDate !== undefined ? parsed.plannedDate : todayKey;
-    const optimistic = createOptimisticTask({
-      id: `local-${idempotencyKey}`,
-      title: parsed.title,
-      priority: parsed.priority ?? 'MEDIUM',
-      plannedDate: finalDate,
-      estimatedMinutes: parsed.estimatedMinutes ?? 25,
+    const encodedDescription = encodeTaskDescription({
+      scheduledTime: parsed.scheduledTime ?? null,
+      reminderEnabled: true,
     });
+    const optimistic: PracticeTaskResponse = {
+      ...createOptimisticTask({
+        id: `local-${idempotencyKey}`,
+        title: parsed.title,
+        priority: parsed.priority ?? 'MEDIUM',
+        plannedDate: finalDate,
+        estimatedMinutes: parsed.estimatedMinutes ?? 25,
+      }),
+      description: encodedDescription,
+    };
     setQuickTaskTitle('');
     await persistLocalTasks([optimistic, ...allTasks]);
 
     const dto = {
       title: parsed.title,
+      description: encodedDescription ?? undefined,
       priority: parsed.priority ?? 'MEDIUM',
       status: 'TODO' as const,
       plannedDate: finalDate ?? undefined,
@@ -396,7 +409,7 @@ export function DashboardPage() {
           <input
             value={quickTaskTitle}
             onChange={(e) => setQuickTaskTitle(e.target.value)}
-            placeholder="Add a task (e.g. Ship auth !p1 45m @today)…"
+            placeholder="Add task… e.g. Ship auth 09:30 !p1 45m @today"
             aria-label="Quick-add task for today"
             className="h-9 flex-1 rounded-lg border border-[#E5E8EB] bg-[#F7F8FA] px-3 text-[13px] text-[#161B22] placeholder:text-[#8B949E] focus:border-[#4F9A66] focus:bg-white focus:outline-none"
           />
@@ -437,6 +450,11 @@ export function DashboardPage() {
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-medium text-[#161B22]">{task.title}</p>
                     <div className="flex items-center gap-2 text-[11px] text-[#8B949E]">
+                      {decodeTaskDescription(task.description).scheduledTime ? (
+                        <span className="font-semibold text-[#2D6A43] tabular-nums">
+                          {decodeTaskDescription(task.description).scheduledTime}
+                        </span>
+                      ) : null}
                       {task.userSkill ? (
                         <span>{task.userSkill.customName ?? task.userSkill.skill.name}</span>
                       ) : null}

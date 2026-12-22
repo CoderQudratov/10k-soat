@@ -61,7 +61,7 @@ export function Button({
   const isDisabled = disabled || loading;
 
   const handlePress = () => {
-    if (haptic && process.env.EXPO_OS === 'ios') {
+    if (haptic) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     }
     onPress?.();
@@ -73,6 +73,8 @@ export function Button({
       accessibilityLabel={title}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
+      hitSlop={6}
+      pressRetentionOffset={10}
       onPress={handlePress}
       style={({ pressed }) => [
         {
@@ -85,7 +87,8 @@ export function Button({
           justifyContent: 'center',
           flexDirection: 'row',
           gap: spacing.sm,
-          opacity: isDisabled ? 0.5 : pressed ? 0.78 : 1,
+          opacity: isDisabled ? 0.5 : pressed ? 0.86 : 1,
+          transform: [{ scale: pressed && !isDisabled ? 0.975 : 1 }],
           ...sizes[size],
         },
         style,

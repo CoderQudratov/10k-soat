@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildWeeklyTaskPlan,
+  computeExecutionScorecard,
+  computeTaskReminderTimestamp,
   computeValorRank,
+  decodeTaskDescription,
+  encodeTaskDescription,
   getAchievementCrest,
   parseQuickTaskInput,
   sortTasksSmart,
@@ -101,5 +105,113 @@ describe('todo-planner', () => {
     expect(getAchievementCrest('HOURS', 10000)).toBe('grandmaster-crown');
     expect(getAchievementCrest('STREAK', 30)).toBe('forge-helm');
     expect(getAchievementCrest('SESSIONS', 1)).toBe('spark');
+  });
+
+  it('encodes/decodes scheduled time & reminder metadata cleanly in description', () => {
+    const encoded = encodeTaskDescription({
+      notes: 'Focus on chapters 1-2',
+      scheduledTime: '09:30',
+      reminderEnabled: true,
+    });
+    expect(encoded).toBe('[schedule 09:30 remind]\nFocus on chapters 1-2');
+    expect(decodeTaskDescription(encoded)).toEqual({
+      scheduledTime: '09:30',
+      reminderEnabled: true,
+      cleanNotes: 'Focus on chapters 1-2',
+    });
+
+    const silent = encodeTaskDescription({ scheduledTime: '18:00', reminderEnabled: false });
+    expect(silent).toBe('[schedule 18:00 silent]');
+    expect(decodeTaskDescription(silent)).toEqual({
+      scheduledTime: '18:00',
+      reminderEnabled: false,
+      cleanNotes: '',
+    });
+
+    expect(decodeTaskDescription('Plain existing note')).toEqual({
+      scheduledTime: null,
+      reminderEnabled: true,
+      cleanNotes: 'Plain existing note',
+    });
+
+    const ts = computeTaskReminderTimestamp('2026-12-23', '09:30');
+    expect(ts).not.toBeNull();
+    const dt = new Date(ts!);
+    expect(dt.getHours()).toBe(9);
+    expect(dt.getMinutes()).toBe(30);
+    expect(computeTaskReminderTimestamp(null, '09:30')).toBeNull();
+  });
+
+  it('parses scheduled times and English/Uzbek weekday tokens', () => {
+    // 2026-12-23 is Wednesday (UTC)
+    expect(parseQuickTaskInput('Deep Work soat 14:30 50m !p1 @juma', '2026-12-23')).toEqual({
+      title: 'Deep Work',
+      scheduledTime: '14:30',
+      estimatedMinutes: 50,
+      priority: 'URGENT',
+      plannedDate: '2026-12-25',
+    });
+    expect(parseQuickTaskInput('Read book 7pm @nextweek', '2026-12-23')).toEqual({
+      title: 'Read book',
+      scheduledTime: '19:00',
+      plannedDate: '2026-12-30',
+    });
+  });
+
+  it('sorts timed tasks chronologically and builds execution scorecard', () => {
+    const tasks: TaskItemLike[] = [
+      {
+        id: 'untimed',
+        title: 'Untimed urgent',
+        description: null,
+        status: 'TODO',
+        priority: 'URGENT',
+        plannedDate: '2026-12-23',
+        estimatedMinutes: 25,
+        sortOrder: 0,
+      },
+      {
+        id: 'late',
+        title: 'Afternoon review',
+        description: '[schedule 16:00 remind]',
+        status: 'TODO',
+        priority: 'LOW',
+        plannedDate: '2026-12-23',
+        estimatedMinutes: 30,
+        sortOrder: 1,
+      },
+      {
+        id: 'early',
+        title: 'Morning coding',
+        description: '[schedule 08:30 remind]',
+        status: 'TODO',
+        priority: 'MEDIUM',
+        plannedDate: '2026-12-23',
+        estimatedMinutes: 90,
+        sortOrder: 2,
+      },
+      {
+        id: 'done',
+        title: 'Already done',
+        description: null,
+        status: 'DONE',
+        priority: 'HIGH',
+        plannedDate: '2026-12-23',
+        estimatedMinutes: 20,
+        sortOrder: 0,
+      },
+    ];
+
+    expect(sortTasksSmart(tasks).map((t) => t.id)).toEqual(['early', 'late', 'untimed', 'done']);
+
+    const score = computeExecutionScorecard(tasks, '2026-12-23');
+    expect(score.todayDone).toBe(1);
+    expect(score.todayRemaining).toBe(3);
+    expect(score.overdueCount).toBe(0);
+    expect(score.weekDone).toBe(1);
+    expect(score.weekTotal).toBe(4);
+    expect(score.todayPlannedMinutes).toBe(145);
+    expect(score.nextTimedTask).toEqual({ title: 'Morning coding', time: '08:30' });
+    expect(score.principleCue).toContain('08:30');
   });
 });

@@ -9,9 +9,17 @@ import {
 } from '@10k-soat/api-client';
 import type { TaskPriority } from '@10k-soat/contracts';
 import { formatLocalDateKey, shiftDateKey } from '@10k-soat/design-tokens';
-import { buildWeeklyTaskPlan, parseQuickTaskInput } from '@10k-soat/domain';
+import {
+  buildWeeklyTaskPlan,
+  computeExecutionScorecard,
+  decodeTaskDescription,
+  encodeTaskDescription,
+  parseQuickTaskInput,
+} from '@10k-soat/domain';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Bell,
+  BellOff,
   Calendar,
   Check,
   Clock,
@@ -49,6 +57,7 @@ const PRIORITY_META: Record<TaskPriority, { label: string; short: string; color:
 };
 
 const DURATION_PRESETS = [15, 25, 50, 90] as const;
+const QUICK_TIMES = ['09:00', '14:00', '18:00', '21:00'] as const;
 
 export function PlannerPage() {
   const { client, queue, hasToken, refreshPendingCount, refreshDbStats } = useDesktopApp();
@@ -62,6 +71,8 @@ export function PlannerPage() {
   const [scheduleMode, setScheduleMode] = useState<'today' | 'tomorrow' | 'inbox' | 'custom'>('today');
   const [customDate, setCustomDate] = useState('');
   const [estimatedMinutes, setEstimatedMinutes] = useState('25');
+  const [scheduledTime, setScheduledTime] = useState('');
+  const [reminderEnabled, setReminderEnabled] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   // Edit modal
@@ -72,6 +83,8 @@ export function PlannerPage() {
   const [editPriority, setEditPriority] = useState<TaskPriority>('MEDIUM');
   const [editMinutes, setEditMinutes] = useState('');
   const [editDate, setEditDate] = useState('');
+  const [editTime, setEditTime] = useState('');
+  const [editReminder, setEditReminder] = useState(true);
 
   const meQuery = useQuery({
     queryKey: ['me'],
@@ -82,7 +95,7 @@ export function PlannerPage() {
   const tasksQuery = useQuery({
     queryKey: ['tasks', 'all'],
     enabled: hasToken,
-    queryFn: createOfflineQueryFn('tasks', 'all', () => client.listTasks({ limit: 150 })),
+    queryFn: createOfflineQueryFn('tasks', 'all', () => client.listTasks({ limit: 100 })),
   });
 
   const skillsQuery = useQuery({
@@ -101,6 +114,10 @@ export function PlannerPage() {
   const tasks = useMemo(() => tasksQuery.data?.data ?? [], [tasksQuery.data]);
   const skills = skillsQuery.data?.data ?? [];
   const plan = useMemo(() => buildWeeklyTaskPlan(tasks, todayKey), [tasks, todayKey]);
+  const scorecard = useMemo(
+    () => computeExecutionScorecard(tasks, todayKey),
+    [tasks, todayKey],
+  );
 
   const todayCompletion = useMemo(() => {
     const doneToday = plan.done.filter((t) => t.plannedDate === todayKey).length;
@@ -130,17 +147,25 @@ export function PlannerPage() {
               ? customDate || null
               : null;
       const finalDate = parsed.plannedDate !== undefined ? parsed.plannedDate : defaultDate;
+      const finalTime = parsed.scheduledTime ?? (scheduledTime.trim() || null);
+      const encodedDescription = encodeTaskDescription({
+        scheduledTime: finalTime,
+        reminderEnabled,
+      });
       const idempotencyKey = generateUuid();
 
       const localSkill = skills.find((s) => s.id === userSkillId);
-      const optimisticBase = createOptimisticTask({
-        id: `local-${idempotencyKey}`,
-        title: parsed.title,
-        priority: finalPriority,
-        plannedDate: finalDate,
-        estimatedMinutes: mins ?? null,
-        userSkillId: userSkillId || null,
-      });
+      const optimisticBase: PracticeTaskResponse = {
+        ...createOptimisticTask({
+          id: `local-${idempotencyKey}`,
+          title: parsed.title,
+          priority: finalPriority,
+          plannedDate: finalDate,
+          estimatedMinutes: mins ?? null,
+          userSkillId: userSkillId || null,
+        }),
+        description: encodedDescription,
+      };
       const optimistic: PracticeTaskResponse = localSkill
         ? {
             ...optimisticBase,
@@ -162,6 +187,7 @@ export function PlannerPage() {
 
       const dto = {
         title: parsed.title,
+        description: encodedDescription ?? undefined,
         userSkillId: userSkillId || undefined,
         priority: finalPriority,
         plannedDate: finalDate ?? undefined,
@@ -277,9 +303,14 @@ export function PlannerPage() {
     mutationFn: async () => {
       if (!editing) return;
       const mins = Number(editMinutes);
+      const encodedDescription = encodeTaskDescription({
+        notes: editDescription,
+        scheduledTime: editTime.trim() || null,
+        reminderEnabled: editReminder,
+      });
       const patch = {
         title: editTitle.trim(),
-        description: editDescription.trim() || null,
+        description: encodedDescription,
         userSkillId: editSkillId || null,
         priority: editPriority,
         plannedDate: editDate || null,
@@ -352,18 +383,22 @@ export function PlannerPage() {
   });
 
   const openEdit = (t: PracticeTaskResponse) => {
+    const meta = decodeTaskDescription(t.description);
     setEditing(t);
     setEditTitle(t.title);
-    setEditDescription(t.description ?? '');
+    setEditDescription(meta.cleanNotes);
     setEditSkillId(t.userSkillId ?? '');
     setEditPriority(t.priority);
     setEditMinutes(t.estimatedMinutes ? String(t.estimatedMinutes) : '');
     setEditDate(t.plannedDate ?? '');
+    setEditTime(meta.scheduledTime ?? '');
+    setEditReminder(meta.reminderEnabled);
   };
 
   const renderTaskRow = (task: PracticeTaskResponse, showMoveToday = false) => {
     const isDone = task.status === 'DONE';
     const pMeta = PRIORITY_META[task.priority];
+    const meta = decodeTaskDescription(task.description);
     return (
       <div key={task.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
         <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -386,10 +421,16 @@ export function PlannerPage() {
             >
               {task.title}
             </p>
-            {task.description ? (
-              <p className="mt-0.5 truncate text-[12px] text-[#57606A]">{task.description}</p>
+            {meta.cleanNotes ? (
+              <p className="mt-0.5 truncate text-[12px] text-[#57606A]">{meta.cleanNotes}</p>
             ) : null}
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#57606A]">
+              {meta.scheduledTime ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF5ED] px-2 py-0.5 text-[11px] font-semibold text-[#2D6A43] tabular-nums">
+                  {meta.reminderEnabled ? <Bell className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                  {meta.scheduledTime}
+                </span>
+              ) : null}
               <span
                 className="inline-flex items-center gap-1 font-semibold"
                 style={{ color: pMeta.color }}
@@ -496,7 +537,7 @@ export function PlannerPage() {
           <p className="mt-1 text-[13px] text-[#57606A]">
             Todoist-style offline planner — try{' '}
             <code className="rounded bg-[#F3F5F7] px-1.5 py-0.5 text-[11px] text-[#2D6A43]">
-              Write spec !p1 45m @tomorrow
+              Deep Work 09:30 !p1 45m @juma
             </code>
           </p>
         </div>
@@ -510,6 +551,40 @@ export function PlannerPage() {
           <ProgressBar value={todayCompletion.pct} max={100} height="xs" />
         </div>
       </div>
+
+      {/* Atomic Habits & Deep Work Execution Scorecard */}
+      <Card className="border-[#D8EBD9] bg-[#F5FBF6]/70">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center gap-2">
+              <Badge variant="green">Execution Scorecard</Badge>
+              {scorecard.nextTimedTask ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#2D6A43] border border-[#C8E6CE] tabular-nums">
+                  <Bell className="h-3 w-3" />
+                  Next: {scorecard.nextTimedTask.time} · {scorecard.nextTimedTask.title}
+                </span>
+              ) : null}
+            </div>
+            <p className="text-[12px] text-[#2D4A35]">{scorecard.principleCue}</p>
+          </div>
+          <div className="flex items-center gap-5 shrink-0 tabular-nums">
+            <div className="text-right">
+              <p className="text-[11px] text-[#57606A]">Today Done</p>
+              <p className="text-[16px] font-bold text-[#2D6A43]">{scorecard.todayDone}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-[11px] text-[#57606A]">Remaining</p>
+              <p className="text-[16px] font-bold text-[#161B22]">{scorecard.todayRemaining}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-[11px] text-[#57606A]">This Week</p>
+              <p className="text-[16px] font-bold text-[#161B22]">
+                {scorecard.weekDone}/{scorecard.weekTotal}
+              </p>
+            </div>
+          </div>
+        </div>
+      </Card>
 
       {/* Smart Quick-Add Bar */}
       <Card>
@@ -599,6 +674,72 @@ export function PlannerPage() {
                   />
                 ) : null}
               </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EEF1F4] pt-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[12px] font-medium text-[#57606A]">Time Block</span>
+              <input
+                type="time"
+                aria-label="Scheduled time"
+                value={scheduledTime}
+                onChange={(e) => setScheduledTime(e.target.value)}
+                className="h-8 rounded-lg border border-[#E5E8EB] bg-white px-2 text-[12px] text-[#161B22] tabular-nums focus:border-[#4F9A66] focus:outline-none"
+              />
+              {QUICK_TIMES.map((qt) => (
+                <button
+                  key={qt}
+                  type="button"
+                  onClick={() => setScheduledTime((prev) => (prev === qt ? '' : qt))}
+                  className={`h-8 rounded-full border px-2.5 text-[11px] font-medium tabular-nums cursor-pointer ${
+                    scheduledTime === qt
+                      ? 'border-[#4F9A66] bg-[#EAF5ED] text-[#2D6A43]'
+                      : 'border-[#E5E8EB] bg-white text-[#57606A] hover:bg-[#F7F8FA]'
+                  }`}
+                >
+                  {qt}
+                </button>
+              ))}
+              {scheduledTime ? (
+                <button
+                  type="button"
+                  onClick={() => setScheduledTime('')}
+                  className="text-[11px] text-[#8B949E] hover:text-[#161B22] cursor-pointer"
+                >
+                  Clear
+                </button>
+              ) : null}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setReminderEnabled((v) => !v)}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold cursor-pointer ${
+                  reminderEnabled
+                    ? 'border-[#C8E6CE] bg-[#EAF5ED] text-[#2D6A43]'
+                    : 'border-[#E5E8EB] bg-white text-[#8B949E]'
+                }`}
+              >
+                {reminderEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
+                {reminderEnabled ? 'Reminder On' : 'Muted'}
+              </button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void getDesktopBridge().showNotification({
+                    title: '10K SOAT Reminder Test',
+                    body: 'Desktop OS notifications are working!',
+                  });
+                  setFeedback('Sent a test OS notification.');
+                }}
+              >
+                <Bell className="h-3.5 w-3.5" />
+                Test Alert
+              </Button>
             </div>
           </div>
         </form>
@@ -798,6 +939,23 @@ export function PlannerPage() {
               value={editMinutes}
               onChange={(e) => setEditMinutes(e.target.value)}
             />
+            <Input
+              label="Scheduled Time (HH:MM)"
+              type="time"
+              value={editTime}
+              onChange={(e) => setEditTime(e.target.value)}
+            />
+            <div className="flex items-end pb-1.5">
+              <label className="inline-flex items-center gap-2 text-[12px] font-medium text-[#161B22] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editReminder}
+                  onChange={(e) => setEditReminder(e.target.checked)}
+                  className="h-4 w-4 rounded border-[#D0D7DE] accent-[#4F9A66]"
+                />
+                Enable OS reminder alert
+              </label>
+            </div>
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setEditing(null)}>

@@ -1,9 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CheckCheck } from 'lucide-react';
+import { Bell, BellRing, CheckCheck } from 'lucide-react';
 import { formatRelativeDateTime } from '@10k-soat/design-tokens';
+import {
+  getWebNotificationPermission,
+  requestWebNotificationPermission,
+  showWebNotification,
+  type WebPermissionLabel,
+} from '@/lib/local-reminders';
 import { useApi } from '@/providers/app-providers';
 import { AppShell } from '@/components/layout/app-shell';
 import { Card } from '@/components/ui/card';
@@ -15,6 +21,12 @@ export default function NotificationsPage() {
   const queryClient = useQueryClient();
   const { client, hydrated, hasToken } = useApi();
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [permission, setPermission] = useState<WebPermissionLabel>('default');
+  const [reminderMsg, setReminderMsg] = useState('');
+
+  useEffect(() => {
+    setPermission(getWebNotificationPermission());
+  }, []);
 
   const query = useQuery({
     queryKey: ['notifications', { unreadOnly }],
@@ -45,6 +57,27 @@ export default function NotificationsPage() {
   const items = query.data?.data?.items ?? [];
   const unreadCount = query.data?.data?.unreadCount ?? 0;
 
+  const handleEnable = async () => {
+    const next = await requestWebNotificationPermission();
+    setPermission(next);
+    setReminderMsg(
+      next === 'granted'
+        ? 'Browser reminders enabled for timed tasks & focus completions.'
+        : 'Permission blocked in browser settings.',
+    );
+  };
+
+  const handleTest = async () => {
+    const next = await requestWebNotificationPermission();
+    setPermission(next);
+    if (next === 'granted') {
+      showWebNotification('10K SOAT Reminders Active', 'Scheduled tasks will alert you right here.');
+      setReminderMsg('Test browser notification sent!');
+    } else {
+      setReminderMsg('Please allow notifications in your browser first.');
+    }
+  };
+
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl space-y-6">
@@ -52,7 +85,7 @@ export default function NotificationsPage() {
           <div>
             <h1 className="text-[22px] font-bold tracking-tight text-[#161B22]">Notifications</h1>
             <p className="mt-1 text-[13px] text-[#57606A]">
-              Milestone alerts, unlocked achievements, and practice updates.
+              Milestone alerts, unlocked achievements, and timed task reminders.
             </p>
           </div>
           {unreadCount > 0 ? (
@@ -67,6 +100,53 @@ export default function NotificationsPage() {
             </Button>
           ) : null}
         </div>
+
+        {/* Browser Push & Task Reminders Card */}
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <BellRing className="h-4 w-4 text-[#4F9A66]" />
+                <h2 className="text-[14px] font-semibold text-[#161B22]">
+                  Browser Task &amp; Timer Reminders
+                </h2>
+                <Badge
+                  tone={
+                    permission === 'granted'
+                      ? 'green'
+                      : permission === 'denied'
+                        ? 'danger'
+                        : 'amber'
+                  }
+                >
+                  {permission === 'granted'
+                    ? 'Enabled'
+                    : permission === 'denied'
+                      ? 'Blocked'
+                      : permission === 'unsupported'
+                        ? 'Unsupported'
+                        : 'Off'}
+                </Badge>
+              </div>
+              <p className="text-[12px] text-[#57606A]">
+                Get local chime &amp; desktop alerts when a scheduled task arrives or a timer completes — zero extra server load.
+              </p>
+              {reminderMsg ? (
+                <p className="text-[12px] font-medium text-[#2D6A43]">{reminderMsg}</p>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {permission !== 'granted' && permission !== 'unsupported' ? (
+                <Button size="sm" onClick={() => void handleEnable()}>
+                  Enable Reminders
+                </Button>
+              ) : null}
+              <Button size="sm" variant="secondary" onClick={() => void handleTest()}>
+                Send Test Alert
+              </Button>
+            </div>
+          </div>
+        </Card>
 
         <div className="flex gap-1 rounded-lg border border-[#E5E8EB] bg-white p-1 w-fit">
           <button
@@ -90,11 +170,11 @@ export default function NotificationsPage() {
         </div>
 
         <Card padding={false}>
-          {query.isLoading ? (
+          {query.isLoading && !query.data ? (
             <div className="p-5">
               <SkeletonRows count={4} />
             </div>
-          ) : query.isError ? (
+          ) : query.isError && !query.data ? (
             <div className="p-5">
               <ErrorState message="Failed to load notifications." onRetry={() => query.refetch()} />
             </div>

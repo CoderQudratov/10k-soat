@@ -6,7 +6,9 @@ import {
   computeLiveSessionMetrics,
   isNetworkError,
   type LocalFocusSession,
+  type PracticeTaskResponse,
 } from '@10k-soat/api-client';
+import type { ApiSuccessResponse } from '@10k-soat/contracts';
 import { formatTimerClock } from '@10k-soat/design-tokens';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { DesktopAppInfo, SqliteDbStats } from '../../../shared/desktop-bridge.js';
@@ -19,6 +21,7 @@ import {
   getOrCreateDeviceId,
   getPlatformLabel,
 } from '../lib/desktop-runtime.js';
+import { checkAndFireDesktopTaskReminders } from '../lib/local-reminders.js';
 import { useRouter } from '../lib/router.js';
 
 export interface DesktopAppContextValue {
@@ -162,7 +165,7 @@ export function DesktopProviders({ children }: { children: React.ReactNode }) {
         deviceIdentifier: deviceId,
         platform: 'WEB',
         name: `10K SOAT Desktop (${label})`,
-        appVersion: appInfo?.appVersion ?? '1.1.0',
+        appVersion: appInfo?.appVersion ?? '1.2.0',
       });
     } catch {
       // Best-effort registration; retries on next sync/launch
@@ -291,6 +294,23 @@ export function DesktopProviders({ children }: { children: React.ReactNode }) {
     const id = window.setInterval(updateTick, 1000);
     return () => window.clearInterval(id);
   }, [timerSession]);
+
+  // Check scheduled task reminders every 15s using local cached SQLite tasks (zero server load)
+  useEffect(() => {
+    if (!ready || !hasToken) return;
+    const tick = () => {
+      const cached = queryClient.getQueryData<ApiSuccessResponse<PracticeTaskResponse[]>>([
+        'tasks',
+        'all',
+      ]);
+      if (cached?.data) {
+        checkAndFireDesktopTaskReminders(cached.data);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 15_000);
+    return () => window.clearInterval(id);
+  }, [ready, hasToken, queryClient]);
 
   const syncNow = useCallback(async () => {
     if (!hasToken || isSyncing || !queueRef.current || !clientRef.current) return;

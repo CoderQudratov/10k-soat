@@ -8,7 +8,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Check, CheckCheck, Lock, Plus, Trash2 } from 'lucide-react';
 import { computeValorRank, getAchievementCrest } from '@10k-soat/domain';
-import { createOfflineQueryFn } from '../lib/desktop-runtime.js';
+import { createOfflineQueryFn, getDesktopBridge } from '../lib/desktop-runtime.js';
 import { useRouter } from '../lib/router.js';
 import { useDesktopApp } from '../providers/desktop-providers.js';
 import { ValorCrest } from '../components/ui/valor-crest.js';
@@ -34,6 +34,7 @@ export function AnalyticsPage() {
   const [goalTitle, setGoalTitle] = useState('');
   const [goalType, setGoalType] = useState<GoalType>('WEEKLY');
   const [goalMinutes, setGoalMinutes] = useState('600');
+  const [trendDays, setTrendDays] = useState<7 | 30 | 90>(30);
 
   const overviewQuery = useQuery({
     queryKey: ['analytics', 'overview'],
@@ -42,9 +43,11 @@ export function AnalyticsPage() {
   });
 
   const trendsQuery = useQuery({
-    queryKey: ['analytics', 'trends', 14],
+    queryKey: ['analytics', 'trends', trendDays],
     enabled: hasToken,
-    queryFn: createOfflineQueryFn('trends', '14d', () => client.getAnalyticsTrends(14)),
+    queryFn: createOfflineQueryFn('trends', `${trendDays}d`, () =>
+      client.getAnalyticsTrends(trendDays),
+    ),
   });
 
   const goalsQuery = useQuery({
@@ -147,7 +150,27 @@ export function AnalyticsPage() {
       </Card>
 
       <Card>
-        <CardHeader title="14-Day Focused Practice Trend" />
+        <CardHeader
+          title={`${trendDays}-Day Focused Practice Trend`}
+          action={
+            <div className="inline-flex items-center rounded-lg border border-[#E5E8EB] bg-[#F7F8FA] p-0.5">
+              {([7, 30, 90] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setTrendDays(d)}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold tabular-nums cursor-pointer ${
+                    trendDays === d
+                      ? 'bg-white text-[#2D6A43] shadow-sm'
+                      : 'text-[#57606A] hover:text-[#161B22]'
+                  }`}
+                >
+                  {d}d
+                </button>
+              ))}
+            </div>
+          }
+        />
         <PracticeBarChart
           height={180}
           data={series.map((s) => ({
@@ -493,6 +516,8 @@ export function CalendarPage() {
 export function NotificationsPage() {
   const { client, hasToken } = useDesktopApp();
   const queryClient = useQueryClient();
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [testSentMsg, setTestSentMsg] = useState<string | null>(null);
 
   const query = useQuery({
     queryKey: ['notifications', 'list'],
@@ -513,14 +538,25 @@ export function NotificationsPage() {
   });
 
   const items = query.data?.data.items ?? [];
+  const unreadCount = items.filter((n) => !n.readAt).length;
+  const visibleItems = filter === 'unread' ? items.filter((n) => !n.readAt) : items;
+
+  const sendTestAlert = () => {
+    void getDesktopBridge().showNotification({
+      title: '10K SOAT Desktop Reminder',
+      body: 'Scheduled task reminders and focus completion alerts are active.',
+    });
+    setTestSentMsg('Test desktop notification sent.');
+    window.setTimeout(() => setTestSentMsg(null), 3000);
+  };
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[24px] font-bold tracking-tight text-[#161B22]">Notifications</h1>
           <p className="mt-1 text-[13px] text-[#57606A]">
-            Milestones, streak alerts, and achievement updates.
+            Milestones, streak alerts, and desktop task reminders.
           </p>
         </div>
         <Button
@@ -534,16 +570,66 @@ export function NotificationsPage() {
         </Button>
       </div>
 
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EAF5ED] text-[#2D6A43]">
+              <Bell className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-[13px] font-semibold text-[#161B22]">Desktop OS Reminders</p>
+              <p className="text-[12px] text-[#57606A]">
+                Fires native notifications automatically for timed tasks and completed focus blocks.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {testSentMsg ? (
+              <span className="text-[12px] font-medium text-[#2D6A43]">{testSentMsg}</span>
+            ) : null}
+            <Button variant="outline" size="sm" onClick={sendTestAlert}>
+              <Bell className="h-3.5 w-3.5" />
+              Test Desktop Alert
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <div className="flex items-center gap-2">
+        {(
+          [
+            ['all', `All (${items.length})`],
+            ['unread', `Unread (${unreadCount})`],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setFilter(key)}
+            className={`rounded-full border px-3.5 py-1 text-[12px] font-semibold tabular-nums cursor-pointer ${
+              filter === key
+                ? 'border-[#4F9A66] bg-[#EAF5ED] text-[#2D6A43]'
+                : 'border-[#E5E8EB] bg-white text-[#57606A] hover:bg-[#F7F8FA]'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       <Card padding="none">
         {query.isLoading && items.length === 0 ? (
           <LoadingState label="Loading notifications..." />
-        ) : items.length === 0 ? (
+        ) : visibleItems.length === 0 ? (
           <div className="p-6">
-            <EmptyState title="All caught up!" icon={<Bell className="h-5 w-5" />} />
+            <EmptyState
+              title={filter === 'unread' ? 'No unread notifications' : 'All caught up!'}
+              icon={<Bell className="h-5 w-5" />}
+            />
           </div>
         ) : (
           <div className="divide-y divide-[#EEF1F4]">
-            {items.map((n) => (
+            {visibleItems.map((n) => (
               <div
                 key={n.id}
                 className={`flex items-start justify-between gap-4 px-5 py-3.5 ${

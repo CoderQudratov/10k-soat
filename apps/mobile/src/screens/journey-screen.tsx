@@ -29,9 +29,9 @@ export function JourneyScreen() {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: spacing.base, gap: spacing.md, paddingBottom: spacing.xxl }}
     >
-      {overviewQuery.isLoading ? (
+      {overviewQuery.isLoading && !overviewQuery.data ? (
         <LoadingState />
-      ) : overviewQuery.isError ? (
+      ) : overviewQuery.isError && !overviewQuery.data ? (
         <ErrorState onRetry={() => overviewQuery.refetch()} />
       ) : (
         <>

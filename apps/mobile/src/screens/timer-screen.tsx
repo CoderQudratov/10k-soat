@@ -15,6 +15,10 @@ import type { FocusMode } from '@10k-soat/contracts';
 import { formatTimerClock } from '@10k-soat/design-tokens';
 import { mobileApiClient, mobileLocalTimer } from '@/lib/api';
 import { useMobileAuth } from '@/lib/auth-context';
+import {
+  cancelMobileFocusCompletionNotification,
+  scheduleMobileFocusCompletionNotification,
+} from '@/lib/local-reminders';
 import { colors, radius, spacing, tabularNums } from '@/theme';
 import { ThemedText } from '@/components/themed-text';
 import { Badge } from '@/components/badge';
@@ -188,10 +192,11 @@ export function TimerScreen() {
 
   const handleStart = () => {
     setErrorMsg('');
-    if (process.env.EXPO_OS === 'ios') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     const mins = preset === 'custom' ? previewMinutes : activePreset.minutes;
+    if (mins && mins > 0) {
+      void scheduleMobileFocusCompletionNotification(mins * 60, resolvedSkillMeta.name);
+    }
     void mobileLocalTimer.start({
       userSkillId: resolvedSkillMeta.id,
       skillName: resolvedSkillMeta.name,
@@ -206,12 +211,21 @@ export function TimerScreen() {
   const handleTransition = (action: 'pause' | 'resume' | 'breakStart' | 'breakEnd') => {
     setErrorMsg('');
     hapticLight();
+    if (action === 'pause' || action === 'breakStart') {
+      void cancelMobileFocusCompletionNotification();
+    } else if (localSession && live && localSession.plannedDurationSeconds) {
+      const remaining = localSession.plannedDurationSeconds - live.focusedSeconds;
+      if (remaining > 15) {
+        void scheduleMobileFocusCompletionNotification(remaining, localSession.skillName);
+      }
+    }
     void mobileLocalTimer.transition(action);
   };
 
   const handleDiscard = () => {
     setErrorMsg('');
     hapticLight();
+    void cancelMobileFocusCompletionNotification();
     void mobileLocalTimer.discard();
   };
 
@@ -220,10 +234,9 @@ export function TimerScreen() {
     setErrorMsg('');
     setIsCompleting(true);
     try {
+      void cancelMobileFocusCompletionNotification();
       const res = await mobileLocalTimer.complete({ notes: notes.trim() || undefined });
-      if (process.env.EXPO_OS === 'ios') {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['active-session'] }),
         queryClient.invalidateQueries({ queryKey: ['skills'] }),
@@ -233,7 +246,17 @@ export function TimerScreen() {
         queryClient.invalidateQueries({ queryKey: ['achievements'] }),
       ]);
       if (res.status === 'completed') {
-        router.push(`/modals/create-journal?focusSessionId=${res.sessionId}&userSkillId=${res.userSkillId}`);
+        const safeSkillId =
+          res.userSkillId &&
+          res.userSkillId !== GENERAL_FOCUS_SKILL_ID &&
+          !res.userSkillId.startsWith('local-')
+            ? res.userSkillId
+            : undefined;
+        router.push(
+          safeSkillId
+            ? `/modals/create-journal?focusSessionId=${res.sessionId}&userSkillId=${safeSkillId}`
+            : `/modals/create-journal?focusSessionId=${res.sessionId}`,
+        );
       }
       setNotes('');
     } catch (err) {

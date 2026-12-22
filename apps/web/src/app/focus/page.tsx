@@ -27,6 +27,7 @@ import {
 } from '@10k-soat/api-client';
 import type { FocusMode } from '@10k-soat/contracts';
 import { formatTimerClock } from '@10k-soat/design-tokens';
+import { showWebNotification } from '@/lib/local-reminders';
 import { useApi } from '@/providers/app-providers';
 import { AppShell } from '@/components/layout/app-shell';
 import { Card } from '@/components/ui/card';
@@ -79,7 +80,7 @@ function playFocusChime() {
 
 export default function FocusTimerPage() {
   const queryClient = useQueryClient();
-  const { client, timer, hydrated, hasToken } = useApi();
+  const { client, timer, hydrated, hasToken, submitOffline } = useApi();
 
   const [presetId, setPresetId] = useState<string>('pomodoro');
   const [selectedSkillId, setSelectedSkillId] = useState(GENERAL_FOCUS_SKILL_ID);
@@ -222,14 +223,21 @@ export default function FocusTimerPage() {
         live.phase === 'PAUSED' ? 'Paused' : live.phase === 'BREAK' ? 'Break' : 'Focus';
       document.title = `${formatTimerClock(displayClockSeconds)} • ${phaseLabel} — 10K SOAT`;
       if (
-        soundEnabled &&
         activePlanned !== null &&
         live.focusedSeconds >= activePlanned &&
         live.phase === 'FOCUSED' &&
         chimedSessionRef.current !== localSession.idempotencyKey
       ) {
         chimedSessionRef.current = localSession.idempotencyKey;
-        playFocusChime();
+        if (soundEnabled) {
+          playFocusChime();
+        }
+        if (typeof document !== 'undefined' && document.hidden) {
+          showWebNotification(
+            'Focus target complete!',
+            `${localSession.skillName} reached its target. Save your progress or keep flowing.`,
+          );
+        }
       }
     } else {
       document.title = defaultTitle;
@@ -311,19 +319,40 @@ export default function FocusTimerPage() {
   };
 
   const journalMutation = useMutation({
-    mutationFn: () =>
-      client.createJournal({
-        userSkillId: completedSkillId,
+    networkMode: 'always',
+    mutationFn: () => {
+      const safeSkillId =
+        completedSkillId &&
+        completedSkillId !== GENERAL_FOCUS_SKILL_ID &&
+        !completedSkillId.startsWith('local-')
+          ? completedSkillId
+          : undefined;
+      const idempotencyKey = crypto.randomUUID();
+      const payload = {
+        userSkillId: safeSkillId,
         focusSessionId: completedSessionId ?? undefined,
         title: journalTitle.trim(),
         notes: journalNotes.trim(),
         outcomes: journalOutcomes.trim() || undefined,
         tags: [],
-      }),
-    onSuccess: async () => {
+        idempotencyKey,
+      };
+      return submitOffline(
+        {
+          clientMutationId: idempotencyKey,
+          operation: 'JOURNAL_CREATE',
+          clientTimestamp: new Date().toISOString(),
+          payload,
+        },
+        () => client.createJournal(payload),
+      );
+    },
+    onSuccess: async (res) => {
       setCompletedSessionId(null);
       setJournalOutcomes('');
-      await queryClient.invalidateQueries({ queryKey: ['journals'] });
+      if (res.status !== 'queued') {
+        await queryClient.invalidateQueries({ queryKey: ['journals'] });
+      }
     },
   });
 

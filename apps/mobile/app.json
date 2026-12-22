@@ -13,6 +13,13 @@
       "expo-router",
       "expo-secure-store",
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#4F9A66"
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {
@@ -25,6 +32,12 @@
         }
       ]
     ],
+    "ios": {
+      "bundleIdentifier": "com.dostoncoderr.tenksoat",
+      "infoPlist": {
+        "CADisableMinimumFrameDurationOnPhone": true
+      }
+    },
     "extra": {
       "router": {},
       "eas": {

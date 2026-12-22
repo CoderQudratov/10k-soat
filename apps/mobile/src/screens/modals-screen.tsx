@@ -334,7 +334,13 @@ export function CreateJournalSheet() {
   const params = useLocalSearchParams<{ focusSessionId?: string; userSkillId?: string }>();
   const { isOnline, submitOffline } = useMobileAuth();
 
-  const [selectedSkillId, setSelectedSkillId] = useState(params.userSkillId ?? '');
+  const [selectedSkillId, setSelectedSkillId] = useState(
+    params.userSkillId &&
+      params.userSkillId !== GENERAL_FOCUS_SKILL_ID &&
+      !params.userSkillId.startsWith('local-')
+      ? params.userSkillId
+      : '',
+  );
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [outcomes, setOutcomes] = useState('');
@@ -350,8 +356,14 @@ export function CreateJournalSheet() {
     networkMode: 'always',
     mutationFn: () => {
       const idempotencyKey = makeClientKey('mob-journal');
+      const safeSkillId =
+        selectedSkillId &&
+        selectedSkillId !== GENERAL_FOCUS_SKILL_ID &&
+        !selectedSkillId.startsWith('local-')
+          ? selectedSkillId
+          : undefined;
       const payload = {
-        userSkillId: selectedSkillId || undefined,
+        userSkillId: safeSkillId,
         focusSessionId: params.focusSessionId,
         title: title.trim(),
         notes: notes.trim(),

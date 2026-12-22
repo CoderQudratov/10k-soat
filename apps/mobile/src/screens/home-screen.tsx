@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,9 +18,15 @@ import {
   getTimeOfDayGreeting,
   shiftDateKey,
 } from '@10k-soat/design-tokens';
-import { buildWeeklyTaskPlan, parseQuickTaskInput } from '@10k-soat/domain';
+import {
+  buildWeeklyTaskPlan,
+  decodeTaskDescription,
+  encodeTaskDescription,
+  parseQuickTaskInput,
+} from '@10k-soat/domain';
 import { mobileApiClient } from '@/lib/api';
 import { useMobileAuth } from '@/lib/auth-context';
+import { syncMobileTaskReminders } from '@/lib/local-reminders';
 import { colors, radius, spacing, tabularNums } from '@/theme';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/card';
@@ -120,9 +126,16 @@ export function HomeScreen() {
 
   const tasksQuery = useQuery({
     queryKey: ['tasks'],
-    queryFn: () => mobileApiClient.listTasks({ limit: 150 }),
+    queryFn: () => mobileApiClient.listTasks({ limit: 100 }),
     enabled: hasToken,
   });
+
+  useEffect(() => {
+    const list = tasksQuery.data?.data;
+    if (list && list.length > 0) {
+      void syncMobileTaskReminders(list);
+    }
+  }, [tasksQuery.data]);
 
   const updateTasksCache = (updater: (prev: PracticeTaskResponse[]) => PracticeTaskResponse[]) => {
     queryClient.setQueryData<ApiSuccessResponse<PracticeTaskResponse[]>>(['tasks'], (old) => ({
@@ -140,20 +153,26 @@ export function HomeScreen() {
       const parsed = parseQuickTaskInput(raw, todayIso);
       const idempotencyKey = `mob-home-add-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const finalDate = parsed.plannedDate !== undefined ? parsed.plannedDate : todayIso;
-      const optimistic = createOptimisticTask({
-        id: `local-${idempotencyKey}`,
-        title: parsed.title,
-        priority: parsed.priority ?? 'MEDIUM',
-        plannedDate: finalDate,
-        estimatedMinutes: parsed.estimatedMinutes ?? 25,
+      const encodedDescription = encodeTaskDescription({
+        scheduledTime: parsed.scheduledTime ?? null,
+        reminderEnabled: true,
       });
+      const optimistic = {
+        ...createOptimisticTask({
+          id: `local-${idempotencyKey}`,
+          title: parsed.title,
+          priority: parsed.priority ?? 'MEDIUM',
+          plannedDate: finalDate,
+          estimatedMinutes: parsed.estimatedMinutes ?? 25,
+        }),
+        description: encodedDescription,
+      };
       updateTasksCache((prev) => [optimistic, ...prev]);
       setQuickTask('');
-      if (process.env.EXPO_OS === 'ios') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-      }
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       const payload = {
         title: parsed.title,
+        description: encodedDescription ?? undefined,
         priority: parsed.priority ?? 'MEDIUM',
         status: 'TODO' as const,
         plannedDate: finalDate ?? undefined,
@@ -477,7 +496,7 @@ export function HomeScreen() {
             <TextInput
               value={quickTask}
               onChangeText={setQuickTask}
-              placeholder="Add a task for today…"
+              placeholder="Add task… e.g. Deep Work 09:00 30m !p1"
               placeholderTextColor={colors.textMuted}
               returnKeyType="done"
               onSubmitEditing={() => {
@@ -549,9 +568,23 @@ export function HomeScreen() {
                           : colors.green500,
                   }}
                 />
-                <ThemedText variant="bodyMedium" numberOfLines={1} style={{ flex: 1 }}>
-                  {task.title}
-                </ThemedText>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <ThemedText variant="bodyMedium" numberOfLines={1}>
+                    {task.title}
+                  </ThemedText>
+                  {decodeTaskDescription(task.description).scheduledTime ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Ionicons
+                        name={decodeTaskDescription(task.description).reminderEnabled ? 'notifications-outline' : 'time-outline'}
+                        size={11}
+                        color={colors.green700}
+                      />
+                      <ThemedText variant="micro" style={[{ color: colors.green700, fontWeight: '600' }, tabularNums]}>
+                        {decodeTaskDescription(task.description).scheduledTime}
+                      </ThemedText>
+                    </View>
+                  ) : null}
+                </View>
                 <Pressable
                   accessibilityLabel={`Focus on ${task.title}`}
                   hitSlop={8}

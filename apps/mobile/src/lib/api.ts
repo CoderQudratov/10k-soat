@@ -33,8 +33,7 @@ class MobileLocalTimerStorage implements LocalTimerStorage {
 }
 
 export const MOBILE_API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL ??
-  (__DEV__ ? 'http://localhost:3001/api/v1' : PRODUCTION_API_URL);
+  process.env.EXPO_PUBLIC_API_URL ?? PRODUCTION_API_URL;
 
 export const mobileTokenStorage = new MobileSecureTokenStorage();
 export const mobileApiClient = new TenKSoatClient({

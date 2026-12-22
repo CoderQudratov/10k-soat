@@ -74,8 +74,8 @@ export function SkillsScreen() {
               onPress={() => router.push('/modals/create-skill')}
             />
           </View>
-          {skillsQuery.isLoading ? <LoadingState message="Loading skills..." /> : null}
-          {skillsQuery.isError ? (
+          {skillsQuery.isLoading && filtered.length === 0 ? <LoadingState message="Loading skills..." /> : null}
+          {skillsQuery.isError && filtered.length === 0 ? (
             <ErrorState message="Could not load skills." onRetry={() => skillsQuery.refetch()} />
           ) : null}
         </View>

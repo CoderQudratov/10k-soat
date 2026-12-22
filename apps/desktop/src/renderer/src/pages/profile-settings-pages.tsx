@@ -1,14 +1,25 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { isNetworkError } from '@10k-soat/api-client';
+import type { FocusMode } from '@10k-soat/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Database, Globe, HardDrive, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { computeValorRank } from '@10k-soat/domain';
 import {
   createOfflineQueryFn,
   formatBytes,
+  generateUuid,
   getDesktopBridge,
 } from '../lib/desktop-runtime.js';
 import { useDesktopApp } from '../providers/desktop-providers.js';
-import { Badge, Button, Card, CardHeader, Input, LoadingState } from '../components/ui/index.js';
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  Input,
+  LoadingState,
+  Select,
+} from '../components/ui/index.js';
 import { ValorCrest } from '../components/ui/valor-crest.js';
 
 export function ProfilePage() {
@@ -270,7 +281,16 @@ export function ProfilePage() {
 }
 
 export function SettingsPage() {
-  const { client, hasToken, isOnline, appInfo, platformLabel } = useDesktopApp();
+  const {
+    client,
+    queue,
+    hasToken,
+    isOnline,
+    appInfo,
+    platformLabel,
+    refreshPendingCount,
+    refreshDbStats,
+  } = useDesktopApp();
   const queryClient = useQueryClient();
 
   const settingsQuery = useQuery({
@@ -285,18 +305,24 @@ export function SettingsPage() {
     queryFn: createOfflineQueryFn('me', 'default', () => client.getMe()),
   });
 
+  const [defaultFocusMode, setDefaultFocusMode] = useState<FocusMode>('POMODORO');
   const [dailyTarget, setDailyTarget] = useState('120');
   const [pomodoroWork, setPomodoroWork] = useState('25');
+  const [pomodoroBreak, setPomodoroBreak] = useState('5');
   const [deepWork, setDeepWork] = useState('50');
+  const [weekStartsOn, setWeekStartsOn] = useState('1');
   const [timezone, setTimezone] = useState('UTC');
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const s = settingsQuery.data?.data;
     if (s) {
+      setDefaultFocusMode(s.defaultFocusMode);
       setDailyTarget(String(s.dailyTargetMinutes));
       setPomodoroWork(String(s.pomodoroWorkMinutes));
+      setPomodoroBreak(String(s.pomodoroBreakMinutes));
       setDeepWork(String(s.deepWorkMinutes));
+      setWeekStartsOn(String(s.weekStartsOn));
     }
     const tz = meQuery.data?.data?.profile?.timezone;
     if (tz) setTimezone(tz);
@@ -304,20 +330,54 @@ export function SettingsPage() {
 
   const savePrefsMutation = useMutation({
     mutationFn: async () => {
-      await client.updateSettings({
-        dailyTargetMinutes: Math.max(5, Number(dailyTarget) || 120),
-        pomodoroWorkMinutes: Math.max(5, Number(pomodoroWork) || 25),
-        deepWorkMinutes: Math.max(15, Number(deepWork) || 50),
-      });
-      if (timezone.trim()) {
-        await client.updateProfile({ timezone: timezone.trim() });
+      const dto = {
+        defaultFocusMode,
+        dailyTargetMinutes: Math.max(5, Math.min(1440, Number(dailyTarget) || 120)),
+        pomodoroWorkMinutes: Math.max(5, Math.min(180, Number(pomodoroWork) || 25)),
+        pomodoroBreakMinutes: Math.max(1, Math.min(60, Number(pomodoroBreak) || 5)),
+        deepWorkMinutes: Math.max(15, Math.min(240, Number(deepWork) || 50)),
+        weekStartsOn: Math.max(0, Math.min(6, Number(weekStartsOn) || 0)),
+      };
+
+      const prev = settingsQuery.data;
+      if (prev?.data) {
+        const nextWrapped = { ...prev, data: { ...prev.data, ...dto } };
+        queryClient.setQueryData(['settings'], nextWrapped);
+        await getDesktopBridge().cacheSet('settings', 'default', nextWrapped);
+      }
+
+      const enqueueOffline = async () => {
+        await queue.enqueue({
+          clientMutationId: generateUuid(),
+          operation: 'SETTINGS_UPDATE',
+          clientTimestamp: new Date().toISOString(),
+          payload: dto,
+        });
+        await refreshPendingCount();
+        await refreshDbStats();
+        return { queued: true };
+      };
+
+      if (!navigator.onLine) return enqueueOffline();
+
+      try {
+        await client.updateSettings(dto);
+        if (timezone.trim()) {
+          await client.updateProfile({ timezone: timezone.trim() });
+        }
+        return { queued: false };
+      } catch (err) {
+        if (isNetworkError(err)) return enqueueOffline();
+        throw err;
       }
     },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['settings'] });
-      await queryClient.invalidateQueries({ queryKey: ['me'] });
-      setSavedMsg('Preferences updated.');
-      window.setTimeout(() => setSavedMsg(null), 2500);
+    onSuccess: async (res) => {
+      if (!res.queued) {
+        await queryClient.invalidateQueries({ queryKey: ['settings'] });
+        await queryClient.invalidateQueries({ queryKey: ['me'] });
+      }
+      setSavedMsg(res.queued ? 'Saved offline — will sync when back online.' : 'Preferences updated.');
+      window.setTimeout(() => setSavedMsg(null), 3000);
     },
   });
 
@@ -339,11 +399,34 @@ export function SettingsPage() {
             savePrefsMutation.mutate();
           }}
         >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Select
+              label="Default Focus Mode"
+              value={defaultFocusMode}
+              onChange={(e) => setDefaultFocusMode(e.target.value as FocusMode)}
+            >
+              <option value="POMODORO">Pomodoro</option>
+              <option value="DEEP_WORK">Deep Work</option>
+              <option value="FLOWTIME">Flowtime</option>
+              <option value="STOPWATCH">Stopwatch</option>
+              <option value="CUSTOM">Custom</option>
+            </Select>
+            <Select
+              label="Week Starts On"
+              value={weekStartsOn}
+              onChange={(e) => setWeekStartsOn(e.target.value)}
+            >
+              <option value="1">Monday</option>
+              <option value="0">Sunday</option>
+              <option value="6">Saturday</option>
+            </Select>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Input
               label="Daily Target (min)"
               type="number"
               min={5}
+              max={1440}
               value={dailyTarget}
               onChange={(e) => setDailyTarget(e.target.value)}
             />
@@ -351,13 +434,23 @@ export function SettingsPage() {
               label="Pomodoro (min)"
               type="number"
               min={5}
+              max={180}
               value={pomodoroWork}
               onChange={(e) => setPomodoroWork(e.target.value)}
+            />
+            <Input
+              label="Break (min)"
+              type="number"
+              min={1}
+              max={60}
+              value={pomodoroBreak}
+              onChange={(e) => setPomodoroBreak(e.target.value)}
             />
             <Input
               label="Deep Work (min)"
               type="number"
               min={15}
+              max={240}
               value={deepWork}
               onChange={(e) => setDeepWork(e.target.value)}
             />
@@ -399,7 +492,7 @@ export function SettingsPage() {
             {platformLabel} ({appInfo?.arch ?? 'x64'})
           </span>
           <span>App Version</span>
-          <span className="font-medium text-[#161B22]">{appInfo?.appVersion ?? '1.1.0'}</span>
+          <span className="font-medium text-[#161B22]">{appInfo?.appVersion ?? '1.2.0'}</span>
           <span>Electron</span>
           <span className="font-medium text-[#161B22]">{appInfo?.electronVersion ?? '—'}</span>
           <span>Sync Status</span>

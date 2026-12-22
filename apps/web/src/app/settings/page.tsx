@@ -16,7 +16,7 @@ import { ErrorState, SkeletonCard } from '@/components/ui/states';
 export default function SettingsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { client, hydrated, hasToken, refreshTokenPresence } = useApi();
+  const { client, hydrated, hasToken, refreshTokenPresence, submitOffline } = useApi();
 
   const [defaultFocusMode, setDefaultFocusMode] = useState<FocusMode>('POMODORO');
   const [pomodoroWorkMinutes, setPomodoroWorkMinutes] = useState('25');
@@ -54,8 +54,9 @@ export default function SettingsPage() {
   }, [meQuery.data]);
 
   const saveSettingsMutation = useMutation({
-    mutationFn: () =>
-      client.updateSettings({
+    networkMode: 'always',
+    mutationFn: () => {
+      const payload = {
         defaultFocusMode,
         pomodoroWorkMinutes: Math.max(5, Math.min(180, Number(pomodoroWorkMinutes) || 25)),
         pomodoroBreakMinutes: Math.max(1, Math.min(60, Number(pomodoroBreakMinutes) || 5)),
@@ -65,10 +66,26 @@ export default function SettingsPage() {
         notificationsEnabled,
         pushNotificationsEnabled,
         emailDigestEnabled,
-      }),
-    onSuccess: async () => {
-      setSaveMessage('Settings saved.');
-      await queryClient.invalidateQueries({ queryKey: ['me'] });
+      };
+      return submitOffline(
+        {
+          clientMutationId: crypto.randomUUID(),
+          operation: 'SETTINGS_UPDATE',
+          clientTimestamp: new Date().toISOString(),
+          payload,
+        },
+        () => client.updateSettings(payload),
+      );
+    },
+    onSuccess: async (res) => {
+      setSaveMessage(
+        res.status === 'queued'
+          ? 'Saved offline — will sync when reconnected.'
+          : 'Settings saved.',
+      );
+      if (res.status !== 'queued') {
+        await queryClient.invalidateQueries({ queryKey: ['me'] });
+      }
     },
   });
 
@@ -118,9 +135,9 @@ export default function SettingsPage() {
           </p>
         </div>
 
-        {meQuery.isLoading ? (
+        {meQuery.isLoading && !meQuery.data ? (
           <SkeletonCard />
-        ) : meQuery.isError ? (
+        ) : meQuery.isError && !meQuery.data ? (
           <ErrorState message="Failed to load settings." onRetry={() => meQuery.refetch()} />
         ) : (
           <>

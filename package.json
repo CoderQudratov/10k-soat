@@ -17,10 +17,16 @@
     "db:migrate": "pnpm --filter @10k-soat/database db:migrate",
     "db:seed": "pnpm --filter @10k-soat/database db:seed",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,yaml,yml}\"",
-    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,yaml,yml}\""
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,yaml,yml}\"",
+    "mobile:start": "bash apps/mobile/scripts/start-expo.sh",
+    "mobile:tunnel": "bash apps/mobile/scripts/start-expo.sh --tunnel",
+    "mobile:apk": "bash apps/mobile/scripts/build-apk.sh",
+    "desktop:build": "pnpm --filter @10k-soat/desktop dist:linux && pnpm --filter @10k-soat/desktop dist:win",
+    "desktop:upgrade": "bash apps/desktop/scripts/upgrade-linux.sh"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@expo/ngrok": "^4.1.3",
     "eslint": "9.39.5",
     "prettier": "3.10.3",
     "turbo": "2.11.17",

@@ -14,8 +14,9 @@ import {
   submitWithOfflineFallback,
   syncPendingMutations,
   type OfflineSubmitResult,
+  type PracticeTaskResponse,
 } from '@10k-soat/api-client';
-import type { SyncMutationItem } from '@10k-soat/contracts';
+import type { ApiSuccessResponse, SyncMutationItem } from '@10k-soat/contracts';
 import {
   apiClient,
   getOrCreateWebDeviceIdentifier,
@@ -23,6 +24,7 @@ import {
   syncQueue,
   tokenStorage,
 } from '@/lib/api';
+import { checkAndFireWebTaskReminders } from '@/lib/local-reminders';
 
 const WEB_CACHE_KEY = 'tenksoat_web_query_cache_v1';
 const PERSIST_ROOT_KEYS = new Set([
@@ -219,6 +221,20 @@ export function AppProviders({ children }: { children: ReactNode }) {
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [hydrated, hasToken, isOnline, syncNow]);
+
+  // Check scheduled task reminders every 15s using local cached tasks (zero extra server load).
+  useEffect(() => {
+    if (!hydrated || !hasToken) return;
+    const tick = () => {
+      const cached = queryClient.getQueryData<ApiSuccessResponse<PracticeTaskResponse[]>>(['tasks']);
+      if (cached?.data) {
+        checkAndFireWebTaskReminders(cached.data);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 15_000);
+    return () => window.clearInterval(id);
+  }, [hydrated, hasToken, queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>

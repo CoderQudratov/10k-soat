@@ -45,11 +45,11 @@ export function SkillDetailsScreen() {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: spacing.base, gap: spacing.md, paddingBottom: spacing.xxl }}
     >
-      {skillQuery.isLoading ? (
+      {skillQuery.isLoading && !skill ? (
         <LoadingState />
-      ) : skillQuery.isError || !skill ? (
+      ) : (skillQuery.isError || !skill) && !skill ? (
         <ErrorState message="Could not load skill details." onRetry={() => skillQuery.refetch()} />
-      ) : (
+      ) : skill ? (
         <>
           <Card style={{ gap: spacing.md }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -68,7 +68,12 @@ export function SkillDetailsScreen() {
             </ThemedText>
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <View style={{ flex: 1 }}>
-                <Button title="Start Focus" onPress={() => router.push('/(tabs)/focus')} />
+                <Button
+                  title="Start Focus"
+                  onPress={() =>
+                    router.push({ pathname: '/(tabs)/focus', params: { skillId: skill.id } })
+                  }
+                />
               </View>
               <View style={{ flex: 1 }}>
                 <Button
@@ -97,7 +102,7 @@ export function SkillDetailsScreen() {
             }
           />
         </>
-      )}
+      ) : null}
     </ScrollView>
   );
 }
