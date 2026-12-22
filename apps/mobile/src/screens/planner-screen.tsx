@@ -470,37 +470,71 @@ export function PlannerScreen() {
                 </View>
 
                 {!isDone ? (
-                  <Pressable
-                    accessibilityLabel={`Focus on ${task.title}`}
-                    onPress={() => {
-                      lightHaptic();
-                      router.push({
-                        pathname: '/(tabs)/focus',
-                        params: {
-                          ...(task.userSkillId ? { skillId: task.userSkillId } : {}),
-                          title: task.title,
-                          ...(task.estimatedMinutes ? { minutes: String(task.estimatedMinutes) } : {}),
-                        },
-                      });
-                    }}
-                    style={{
-                      paddingHorizontal: spacing.sm + 2,
-                      paddingVertical: spacing.xs,
-                      borderRadius: radius.md,
-                      borderCurve: 'continuous',
-                      backgroundColor: colors.green50,
-                      borderWidth: 1,
-                      borderColor: colors.green100,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                  >
-                    <Ionicons name="play" size={11} color={colors.green700} />
-                    <ThemedText variant="micro" style={{ color: colors.green700, fontWeight: '700' }}>
-                      Focus
-                    </ThemedText>
-                  </Pressable>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Pressable
+                      accessibilityLabel={`Start 2-minute rule on ${task.title}`}
+                      onPress={() => {
+                        lightHaptic();
+                        router.push({
+                          pathname: '/(tabs)/focus',
+                          params: {
+                            ...(task.userSkillId ? { skillId: task.userSkillId } : {}),
+                            title: task.title,
+                            minutes: '2',
+                            preset: 'two-minute',
+                          },
+                        });
+                      }}
+                      style={{
+                        paddingHorizontal: spacing.sm,
+                        paddingVertical: spacing.xs,
+                        borderRadius: radius.md,
+                        borderCurve: 'continuous',
+                        backgroundColor: colors.green50,
+                        borderWidth: 1,
+                        borderColor: colors.green100,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 3,
+                      }}
+                    >
+                      <Ionicons name="flash-outline" size={11} color={colors.green700} />
+                      <ThemedText variant="micro" style={{ color: colors.green700, fontWeight: '700' }}>
+                        2m
+                      </ThemedText>
+                    </Pressable>
+                    <Pressable
+                      accessibilityLabel={`Focus on ${task.title}`}
+                      onPress={() => {
+                        lightHaptic();
+                        router.push({
+                          pathname: '/(tabs)/focus',
+                          params: {
+                            ...(task.userSkillId ? { skillId: task.userSkillId } : {}),
+                            title: task.title,
+                            ...(task.estimatedMinutes ? { minutes: String(task.estimatedMinutes) } : {}),
+                          },
+                        });
+                      }}
+                      style={{
+                        paddingHorizontal: spacing.sm + 2,
+                        paddingVertical: spacing.xs,
+                        borderRadius: radius.md,
+                        borderCurve: 'continuous',
+                        backgroundColor: colors.green50,
+                        borderWidth: 1,
+                        borderColor: colors.green100,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <Ionicons name="play" size={11} color={colors.green700} />
+                      <ThemedText variant="micro" style={{ color: colors.green700, fontWeight: '700' }}>
+                        Focus
+                      </ThemedText>
+                    </Pressable>
+                  </View>
                 ) : null}
 
                 <Pressable

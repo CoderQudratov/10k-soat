@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { computeLiveSessionMetrics, type HydratedSessionSnapshot } from '@10k-soat/api-client';
@@ -27,7 +28,12 @@ const MODES: Array<{ value: FocusMode; label: string; defaultMins?: number }> = 
 
 export function TimerScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ skillId?: string; title?: string; minutes?: string }>();
+  const params = useLocalSearchParams<{
+    skillId?: string;
+    title?: string;
+    minutes?: string;
+    preset?: string;
+  }>();
   const queryClient = useQueryClient();
   const { hasToken } = useMobileAuth();
 
@@ -37,11 +43,15 @@ export function TimerScreen() {
   const [notes, setNotes] = useState(params.title ?? '');
   const [now, setNow] = useState(() => new Date());
   const [errorMsg, setErrorMsg] = useState('');
+  const celebratedRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (params.skillId) setSelectedSkillId(params.skillId);
     if (params.title) setNotes(params.title);
-    if (params.minutes) {
+    if (params.preset === 'two-minute') {
+      setMode('CUSTOM');
+      setCustomMinutes('2');
+    } else if (params.minutes) {
       const m = Number(params.minutes);
       if (Number.isFinite(m) && m >= 1 && m <= 960) {
         const rounded = Math.round(m);
@@ -49,7 +59,7 @@ export function TimerScreen() {
         setMode(rounded === 25 ? 'POMODORO' : rounded === 50 ? 'DEEP_WORK' : 'CUSTOM');
       }
     }
-  }, [params.skillId, params.title, params.minutes]);
+  }, [params.skillId, params.title, params.minutes, params.preset]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -84,17 +94,19 @@ export function TimerScreen() {
   };
 
   const startMutation = useMutation({
-    mutationFn: () => {
-      const plannedMins =
-        mode === 'CUSTOM'
+    mutationFn: (opts?: { twoMinute?: boolean }) => {
+      const isTwoMin = Boolean(opts?.twoMinute);
+      const plannedMins = isTwoMin
+        ? 2
+        : mode === 'CUSTOM'
           ? Math.max(1, Math.min(960, Number(customMinutes) || 45))
           : MODES.find((m) => m.value === mode)?.defaultMins;
       return mobileApiClient.startSession({
         userSkillId: selectedSkillId,
-        mode,
+        mode: isTwoMin ? 'CUSTOM' : mode,
         plannedDurationSeconds: plannedMins ? plannedMins * 60 : undefined,
         idempotencyKey: `mob-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        notes: notes.trim() || undefined,
+        notes: notes.trim() || (isTwoMin ? '2-Minute Rule starter' : undefined),
       });
     },
     onSuccess: async () => {
@@ -168,10 +180,25 @@ export function TimerScreen() {
     : null;
 
   const activePlanned = active?.plannedDurationSeconds ?? null;
+  const isTwoMinuteSession = activePlanned === 120;
+  const twoMinuteComplete = Boolean(
+    active && live && isTwoMinuteSession && live.focusedSeconds >= 120,
+  );
+  useEffect(() => {
+    if (twoMinuteComplete && active && celebratedRef.current !== active.id) {
+      celebratedRef.current = active.id;
+      if (process.env.EXPO_OS === 'ios') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      }
+    }
+  }, [twoMinuteComplete, active]);
+
   const clockSeconds =
     active && live
       ? activePlanned
-        ? Math.max(0, activePlanned - live.focusedSeconds)
+        ? twoMinuteComplete
+          ? live.focusedSeconds
+          : Math.max(0, activePlanned - live.focusedSeconds)
         : live.focusedSeconds
       : mode === 'CUSTOM'
         ? Math.max(1, Number(customMinutes) || 45) * 60
@@ -277,12 +304,42 @@ export function TimerScreen() {
             </ThemedText>
           ) : null}
 
+          <View
+            style={{
+              width: '100%',
+              borderRadius: radius.md,
+              borderCurve: 'continuous',
+              borderWidth: 1,
+              borderColor: colors.green100,
+              backgroundColor: colors.green50,
+              padding: spacing.md,
+              gap: spacing.sm,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+              <Ionicons name="flash-outline" size={16} color={colors.green700} />
+              <ThemedText variant="bodyMedium" style={{ color: colors.green700, fontWeight: '700' }}>
+                2-Minute Rule (Atomic Habits)
+              </ThemedText>
+            </View>
+            <ThemedText variant="caption" style={{ color: colors.green700 }}>
+              Scale resistance down to 2 minutes. Once you start, momentum takes over.
+            </ThemedText>
+            <Button
+              title="Start 2-Min Spark"
+              size="sm"
+              disabled={!selectedSkillId}
+              loading={startMutation.isPending}
+              onPress={() => startMutation.mutate({ twoMinute: true })}
+            />
+          </View>
+
           <View style={{ width: '100%', gap: spacing.sm }}>
             <Button
               title="Start Focus Session"
               disabled={!selectedSkillId}
               loading={startMutation.isPending}
-              onPress={() => startMutation.mutate()}
+              onPress={() => startMutation.mutate(undefined)}
             />
             <Button
               title="Add Manual Session"
@@ -293,10 +350,32 @@ export function TimerScreen() {
         </Card>
       ) : (
         <Card style={{ gap: spacing.md, alignItems: 'center' }}>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
             <Badge label={active.mode.replace('_', ' ')} tone="green" />
+            {isTwoMinuteSession ? <Badge label="2-Min Rule" tone="green" /> : null}
             <Badge label={live?.phase ?? active.status} tone={live?.phase === 'FOCUSED' ? 'green' : 'amber'} />
           </View>
+
+          {twoMinuteComplete ? (
+            <View
+              style={{
+                width: '100%',
+                borderRadius: radius.md,
+                borderCurve: 'continuous',
+                borderWidth: 1,
+                borderColor: colors.green100,
+                backgroundColor: colors.green50,
+                padding: spacing.sm,
+              }}
+            >
+              <ThemedText
+                variant="caption"
+                style={{ color: colors.green700, fontWeight: '600', textAlign: 'center' }}
+              >
+                2-Minute Spark Complete! Keep flowing or Complete &amp; Save.
+              </ThemedText>
+            </View>
+          ) : null}
 
           <ThemedText variant="headline">
             {active.userSkill.customName ?? active.userSkill.skill.name}

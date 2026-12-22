@@ -12,6 +12,7 @@ import {
   Play,
   Plus,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import type { PracticeTaskResponse } from '@10k-soat/api-client';
 import type { TaskPriority } from '@10k-soat/contracts';
@@ -248,11 +249,16 @@ export default function PlannerPage() {
     setEditDate(t.plannedDate ?? '');
   };
 
-  const focusHref = (task: PracticeTaskResponse) => {
+  const focusHref = (task: PracticeTaskResponse, twoMinute = false) => {
     const params = new URLSearchParams();
     if (task.userSkillId) params.set('skillId', task.userSkillId);
     params.set('title', task.title);
-    if (task.estimatedMinutes) params.set('minutes', String(task.estimatedMinutes));
+    if (twoMinute) {
+      params.set('minutes', '2');
+      params.set('preset', 'two-minute');
+    } else if (task.estimatedMinutes) {
+      params.set('minutes', String(task.estimatedMinutes));
+    }
     return `/focus?${params.toString()}`;
   };
 
@@ -518,12 +524,20 @@ export default function PlannerPage() {
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       {!isDone ? (
-                        <Link href={focusHref(task)}>
-                          <Button size="sm" variant="secondary">
-                            <Play className="h-3 w-3 fill-current text-[#4F9A66]" />
-                            Focus
-                          </Button>
-                        </Link>
+                        <>
+                          <Link href={focusHref(task, true)} title="Start with the 2-Minute Rule">
+                            <Button size="sm" variant="secondary">
+                              <Zap className="h-3 w-3 text-[#2D6A43]" />
+                              2m
+                            </Button>
+                          </Link>
+                          <Link href={focusHref(task)}>
+                            <Button size="sm" variant="secondary">
+                              <Play className="h-3 w-3 fill-current text-[#4F9A66]" />
+                              Focus
+                            </Button>
+                          </Link>
+                        </>
                       ) : null}
                       <button
                         type="button"

@@ -16,6 +16,7 @@ import {
   Play,
   Plus,
   Target,
+  Zap,
 } from 'lucide-react';
 import type { PracticeTaskResponse } from '@10k-soat/api-client';
 import {
@@ -405,6 +406,26 @@ export default function DashboardPage() {
           <Card>
             <CardHeader title="Quick Actions" />
             <div className="mt-4 space-y-2.5">
+              <Link
+                href="/focus?preset=two-minute"
+                className="flex items-center justify-between rounded-xl border border-[#C8E6CE] bg-[#EAF5ED] px-3.5 py-3 hover:bg-[#DCF0E2] transition-colors"
+              >
+                <span className="flex items-center gap-3">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C8E6CE] bg-white text-[#2D6A43]">
+                    <Zap className="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span className="block text-[13px] font-semibold text-[#2D6A43]">
+                      2-Minute Rule
+                    </span>
+                    <span className="block text-[12px] text-[#2D6A43]/80">
+                      Beat friction — just start for 2m
+                    </span>
+                  </span>
+                </span>
+                <ArrowRight className="h-4 w-4 text-[#2D6A43]" />
+              </Link>
+
               <Link
                 href="/focus"
                 className="flex items-center justify-between rounded-xl border border-[#E5E8EB] bg-white px-3.5 py-3 hover:bg-[#F7F8FA] transition-colors"

@@ -346,13 +346,36 @@ export function HomeScreen() {
         <Card style={{ gap: spacing.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <ThemedText variant="headline">Today&apos;s Plan</ThemedText>
-            <Link href="/planner" asChild>
-              <Pressable>
-                <ThemedText variant="caption" style={{ color: colors.green700, fontWeight: '600' }}>
-                  Plan →
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <Pressable
+                onPress={() =>
+                  router.push({ pathname: '/(tabs)/focus', params: { preset: 'two-minute' } })
+                }
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: 4,
+                  borderRadius: radius.full,
+                  backgroundColor: colors.green50,
+                  borderWidth: 1,
+                  borderColor: colors.green100,
+                }}
+              >
+                <Ionicons name="flash-outline" size={12} color={colors.green700} />
+                <ThemedText variant="micro" style={{ color: colors.green700, fontWeight: '700' }}>
+                  2-Min Rule
                 </ThemedText>
               </Pressable>
-            </Link>
+              <Link href="/planner" asChild>
+                <Pressable>
+                  <ThemedText variant="caption" style={{ color: colors.green700, fontWeight: '600' }}>
+                    Plan →
+                  </ThemedText>
+                </Pressable>
+              </Link>
+            </View>
           </View>
           {(todayTasksQuery.data?.data ?? []).length === 0 ? (
             <ThemedText variant="subhead">

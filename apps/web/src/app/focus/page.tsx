@@ -13,6 +13,7 @@ import {
   Trash2,
   Volume2,
   VolumeX,
+  Zap,
 } from 'lucide-react';
 import { computeLiveSessionMetrics, type HydratedSessionSnapshot } from '@10k-soat/api-client';
 import type { FocusMode } from '@10k-soat/contracts';
@@ -68,6 +69,7 @@ export default function FocusTimerPage() {
   const [actionError, setActionError] = useState('');
   const [addManualOpen, setAddManualOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [twoMinutePreset, setTwoMinutePreset] = useState(false);
   const chimedSessionRef = useRef<string | null>(null);
 
   // Post-completion journal modal state
@@ -82,9 +84,14 @@ export default function FocusTimerPage() {
     const skillParam = params.get('skillId');
     const titleParam = params.get('title');
     const minutesParam = params.get('minutes');
+    const presetParam = params.get('preset');
     if (skillParam) setSelectedSkillId(skillParam);
     if (titleParam) setSessionNotes(titleParam);
-    if (minutesParam) {
+    if (presetParam === 'two-minute') {
+      setTwoMinutePreset(true);
+      setMode('CUSTOM');
+      setPlannedMinutes('2');
+    } else if (minutesParam) {
       const m = Number(minutesParam);
       if (Number.isFinite(m) && m >= 1 && m <= 960) {
         setPlannedMinutes(String(Math.round(m)));
@@ -130,17 +137,19 @@ export default function FocusTimerPage() {
   };
 
   const startMutation = useMutation({
-    mutationFn: () => {
-      const plannedSec =
-        mode === 'FLOWTIME' || mode === 'STOPWATCH'
+    mutationFn: (opts?: { twoMinute?: boolean }) => {
+      const isTwoMin = Boolean(opts?.twoMinute);
+      const plannedSec = isTwoMin
+        ? 120
+        : mode === 'FLOWTIME' || mode === 'STOPWATCH'
           ? undefined
           : Math.max(1, Number(plannedMinutes) || 25) * 60;
       return client.startSession({
         userSkillId: selectedSkillId,
-        mode,
+        mode: isTwoMin ? 'CUSTOM' : mode,
         plannedDurationSeconds: plannedSec,
         idempotencyKey: crypto.randomUUID(),
-        notes: sessionNotes.trim() || undefined,
+        notes: sessionNotes.trim() || (isTwoMin ? '2-Minute Rule starter' : undefined),
       });
     },
     onSuccess: async () => {
@@ -224,10 +233,16 @@ export default function FocusTimerPage() {
     : null;
 
   const activePlanned = active?.plannedDurationSeconds ?? null;
+  const isTwoMinuteSession = activePlanned === 120;
+  const twoMinuteComplete = Boolean(
+    active && live && isTwoMinuteSession && live.focusedSeconds >= 120,
+  );
   const displayClockSeconds =
     active && live
       ? activePlanned
-        ? Math.max(0, activePlanned - live.focusedSeconds)
+        ? twoMinuteComplete
+          ? live.focusedSeconds
+          : Math.max(0, activePlanned - live.focusedSeconds)
         : live.focusedSeconds
       : mode === 'FLOWTIME' || mode === 'STOPWATCH'
         ? 0
@@ -358,10 +373,40 @@ export default function FocusTimerPage() {
               <div className="w-full max-w-lg text-left">
                 <Input
                   label="Session Goal / Note (Optional)"
-                  placeholder="What are you focusing on this block?"
+                  placeholder={
+                    twoMinutePreset
+                      ? 'What small 2-minute step will start momentum?'
+                      : 'What are you focusing on this block?'
+                  }
                   value={sessionNotes}
                   onChange={(e) => setSessionNotes(e.target.value)}
                 />
+              </div>
+
+              {/* Atomic Habits Two-Minute Rule Starter */}
+              <div className="flex w-full max-w-lg flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C8E6CE] bg-[#EAF5ED] px-4 py-3 text-left">
+                <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#2D6A43] border border-[#C8E6CE]">
+                    <Zap className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-[#2D6A43]">
+                      Two-Minute Rule (Atomic Habits)
+                    </p>
+                    <p className="text-[12px] text-[#2D6A43]/80">
+                      Scale resistance down to 2 minutes. Once you start, momentum takes over.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  disabled={!selectedSkillId}
+                  loading={startMutation.isPending}
+                  onClick={() => startMutation.mutate({ twoMinute: true })}
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  Start 2-Min Spark
+                </Button>
               </div>
 
               {skills.length === 0 ? (
@@ -384,7 +429,7 @@ export default function FocusTimerPage() {
                 size="lg"
                 disabled={!selectedSkillId}
                 loading={startMutation.isPending}
-                onClick={() => startMutation.mutate()}
+                onClick={() => startMutation.mutate(undefined)}
                 className="px-8"
               >
                 <Play className="h-4 w-4 fill-current" />
@@ -395,10 +440,18 @@ export default function FocusTimerPage() {
             <div className="flex flex-col items-center text-center space-y-6">
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <Badge tone="green">{active.mode.replace('_', ' ')}</Badge>
+                {isTwoMinuteSession ? <Badge tone="green">2-Min Rule</Badge> : null}
                 <Badge tone={live?.phase === 'FOCUSED' ? 'green' : 'amber'}>
                   {live?.phase ?? active.status}
                 </Badge>
               </div>
+
+              {twoMinuteComplete ? (
+                <div className="w-full max-w-lg rounded-xl border border-[#C8E6CE] bg-[#EAF5ED] px-4 py-3 text-[13px] font-medium text-[#2D6A43]">
+                  2-Minute Spark Complete! Momentum unlocked — keep flowing or Finish &amp; Save
+                  your win.
+                </div>
+              ) : null}
 
               <div>
                 <h2 className="text-[18px] font-semibold text-[#161B22]">
