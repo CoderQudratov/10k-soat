@@ -12,9 +12,11 @@ export function createPgPoolAndAdapter(connectionString?: string): {
   if (!url) {
     throw new Error('DATABASE_URL must be defined before instantiating PrismaClient');
   }
+  // Serverless instances should keep few connections (Neon pooler multiplexes them).
+  const poolMax = Number(process.env.PG_POOL_MAX) || 15;
   const pool = new Pool({
     connectionString: url,
-    max: 15,
+    max: poolMax,
   });
   const adapter = new PrismaPg(pool);
   return { pool, adapter };
