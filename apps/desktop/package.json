@@ -1,0 +1,53 @@
+{
+  "name": "@10k-soat/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "10K SOAT — Native Desktop Mastery & Focus Tracking (Linux & Windows)",
+  "author": "10K SOAT <support@10ksoat.uz>",
+  "homepage": "https://10k-soat-web.vercel.app",
+  "desktopName": "10k-soat.desktop",
+  "main": "dist/main/main.cjs",
+  "scripts": {
+    "dev:renderer": "vite --port 5173 --strictPort",
+    "build:electron": "node scripts/build-electron.mjs",
+    "build:renderer": "vite build",
+    "build": "pnpm build:electron && pnpm build:renderer",
+    "dev": "concurrently -k \"pnpm dev:renderer\" \"pnpm build:electron && wait-on http://localhost:5173 && ELECTRON_RENDERER_URL=http://localhost:5173 electron .\"",
+    "start": "pnpm build && electron .",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "dist:linux": "pnpm build && electron-builder --linux AppImage deb --config electron-builder.yml",
+    "dist:win": "pnpm build && electron-builder --win nsis portable --config electron-builder.yml",
+    "dist:dir": "pnpm build && electron-builder --dir --config electron-builder.yml"
+  },
+  "dependencies": {
+    "@10k-soat/api-client": "workspace:*",
+    "@10k-soat/contracts": "workspace:*",
+    "@10k-soat/design-tokens": "workspace:*",
+    "@10k-soat/domain": "workspace:*",
+    "@tanstack/react-query": "^5.108.8",
+    "lucide-react": "^1.94.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sql.js": "^1.17.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@10k-soat/config": "workspace:*",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^20.17.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "concurrently": "^9.1.2",
+    "electron": "35.7.5",
+    "electron-builder": "26.18.0",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.4",
+    "wait-on": "^8.0.3"
+  }
+}

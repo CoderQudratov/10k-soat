@@ -1,0 +1,53 @@
+appId: uz.tenksoat.desktop
+productName: 10K SOAT
+copyright: Copyright © 2026 10K SOAT
+
+directories:
+  buildResources: assets
+  output: release
+
+files:
+  - dist/**/*
+  - assets/icon.png
+  - assets/tray-icon.png
+  - package.json
+  - '!node_modules/**/*'
+
+asar: true
+asarUnpack:
+  - dist/main/sql-wasm.wasm
+
+extraMetadata:
+  name: 10k-soat-desktop
+  main: dist/main/main.cjs
+  desktopName: 10k-soat.desktop
+
+executableName: 10k-soat
+
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Office
+  icon: assets/icon.png
+  syncDesktopName: true
+  maintainer: 10K SOAT <support@10ksoat.uz>
+  synopsis: 10,000-hour skill mastery and focus tracking
+  artifactName: 10K-SOAT-${version}-linux-${arch}.${ext}
+
+win:
+  target:
+    - nsis
+    - portable
+  icon: assets/icon.ico
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 10K SOAT
+  artifactName: 10K-SOAT-${version}-win-${arch}-Setup.${ext}
+
+portable:
+  artifactName: 10K-SOAT-${version}-win-${arch}-Portable.${ext}
