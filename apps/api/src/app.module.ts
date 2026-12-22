@@ -21,6 +21,7 @@ import { SettingsModule } from './settings/settings.module.js';
 import { SkillsModule } from './skills/skills.module.js';
 import { StreaksModule } from './streaks/streaks.module.js';
 import { SyncModule } from './sync/sync.module.js';
+import { TasksModule } from './tasks/tasks.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -57,6 +58,7 @@ import { UsersModule } from './users/users.module.js';
     StreaksModule,
     AchievementsModule,
     NotificationsModule,
+    TasksModule,
     SyncModule,
   ],
   providers: [

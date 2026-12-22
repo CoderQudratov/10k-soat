@@ -113,6 +113,7 @@ export function ProfileScreen() {
           </Card>
 
           <Card style={{ gap: spacing.sm }}>
+            <Button title="Work Planner & Tasks" variant="secondary" onPress={() => router.push('/planner')} />
             <Button title="Settings & Preferences" variant="secondary" onPress={() => router.push('/settings')} />
             <Button title="Practice Journal" variant="secondary" onPress={() => router.push('/journal')} />
             <Button title="Session History" variant="secondary" onPress={() => router.push('/sessions')} />

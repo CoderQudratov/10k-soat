@@ -3,11 +3,13 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   Calendar as CalendarIcon,
+  Check,
   CheckCircle2,
+  CheckSquare,
   Clock,
   Flame,
   Layers,
@@ -15,6 +17,7 @@ import {
   Plus,
   Target,
 } from 'lucide-react';
+import type { PracticeTaskResponse } from '@10k-soat/api-client';
 import {
   formatDuration,
   formatHeaderDate,
@@ -35,11 +38,13 @@ import { CreateEditSkillModal } from '@/components/features/create-skill-modal';
 import { AddSessionModal } from '@/components/features/add-session-modal';
 
 export default function DashboardPage() {
+  const queryClient = useQueryClient();
   const router = useRouter();
-  const { client, hydrated, hasToken } = useApi();
+  const { client, hydrated, hasToken, submitOffline } = useApi();
 
   const [createSkillOpen, setCreateSkillOpen] = useState(false);
   const [addSessionOpen, setAddSessionOpen] = useState(false);
+  const [quickTaskTitle, setQuickTaskTitle] = useState('');
 
   const meQuery = useQuery({
     queryKey: ['me'],
@@ -83,6 +88,69 @@ export default function DashboardPage() {
     queryFn: () => client.getActiveSession(),
     enabled: hydrated && hasToken,
   });
+
+  const todayTasksQuery = useQuery({
+    queryKey: ['tasks', 'today', todayIso],
+    queryFn: () =>
+      client.listTasks({ plannedDate: todayIso, includeCompleted: false, limit: 6 }),
+    enabled: hydrated && hasToken && Boolean(meQuery.data),
+  });
+
+  const quickTaskMutation = useMutation({
+    networkMode: 'always',
+    mutationFn: () => {
+      const idempotencyKey = crypto.randomUUID();
+      const payload = {
+        title: quickTaskTitle.trim(),
+        priority: 'MEDIUM' as const,
+        status: 'TODO' as const,
+        plannedDate: todayIso,
+        estimatedMinutes: 25,
+        sortOrder: 0,
+        idempotencyKey,
+      };
+      return submitOffline(
+        {
+          clientMutationId: idempotencyKey,
+          operation: 'TASK_CREATE',
+          clientTimestamp: new Date().toISOString(),
+          payload,
+        },
+        () => client.createTask(payload),
+      );
+    },
+    onSuccess: async (res) => {
+      setQuickTaskTitle('');
+      if (res.status !== 'queued') {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['tasks'] }),
+        ]);
+      }
+    },
+  });
+
+  const toggleTaskMutation = useMutation({
+    networkMode: 'always',
+    mutationFn: (task: PracticeTaskResponse) =>
+      submitOffline(
+        {
+          clientMutationId: crypto.randomUUID(),
+          operation: 'TASK_UPDATE',
+          entityId: task.id,
+          expectedVersion: task.version,
+          clientTimestamp: new Date().toISOString(),
+          payload: { status: 'DONE' },
+        },
+        () => client.updateTask(task.id, { status: 'DONE' }),
+      ),
+    onSuccess: async (res) => {
+      if (res.status !== 'queued') {
+        await queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      }
+    },
+  });
+
+  const todayTasks = todayTasksQuery.data?.data ?? [];
 
   const todayHeatmapEntry = (heatmapQuery.data?.data?.days ?? []).find((d) => d.date === todayIso);
   const todayFocusedSeconds = todayHeatmapEntry?.focusedSeconds ?? 0;
@@ -224,6 +292,90 @@ export default function DashboardPage() {
             </Card>
           </div>
         )}
+
+        {/* Today's Plan Widget */}
+        <Card>
+          <CardHeader
+            title="Today's Plan"
+            icon={<CheckSquare className="h-4 w-4" />}
+            action={
+              <Link
+                href="/planner"
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#57606A] hover:text-[#161B22]"
+              >
+                Open Planner
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            }
+          />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!quickTaskTitle.trim()) return;
+              quickTaskMutation.mutate();
+            }}
+            className="mt-3 flex gap-2"
+          >
+            <input
+              value={quickTaskTitle}
+              onChange={(e) => setQuickTaskTitle(e.target.value)}
+              placeholder="Quick-add a task for today…"
+              aria-label="Quick-add task for today"
+              className="h-9 flex-1 rounded-lg border border-[#E5E8EB] bg-[#F7F8FA] px-3 text-[13px] text-[#161B22] placeholder:text-[#8B949E] focus:border-[#4F9A66] focus:bg-white focus:outline-none"
+            />
+            <Button type="submit" size="sm" loading={quickTaskMutation.isPending}>
+              <Plus className="h-3.5 w-3.5" />
+              Add
+            </Button>
+          </form>
+          <div className="mt-3">
+            {todayTasksQuery.isLoading ? (
+              <SkeletonRows count={2} />
+            ) : todayTasks.length === 0 ? (
+              <p className="py-2 text-[12px] text-[#57606A]">
+                All clear for today. Add a focused task above or schedule items in Planner.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#EEF1F4]">
+                {todayTasks.map((task) => {
+                  const params = new URLSearchParams();
+                  if (task.userSkillId) params.set('skillId', task.userSkillId);
+                  params.set('title', task.title);
+                  if (task.estimatedMinutes) params.set('minutes', String(task.estimatedMinutes));
+                  return (
+                    <div
+                      key={task.id}
+                      className="flex items-center justify-between gap-3 py-2.5"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <button
+                          type="button"
+                          aria-label={`Complete ${task.title}`}
+                          onClick={() => toggleTaskMutation.mutate(task)}
+                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#D0D7DE] bg-white hover:border-[#4F9A66] cursor-pointer"
+                        >
+                          <Check className="h-3 w-3 text-transparent hover:text-[#4F9A66]" />
+                        </button>
+                        <span className="truncate text-[13px] font-medium text-[#161B22]">
+                          {task.title}
+                        </span>
+                        {task.estimatedMinutes ? (
+                          <Badge>{task.estimatedMinutes}m</Badge>
+                        ) : null}
+                      </div>
+                      <Link href={`/focus?${params.toString()}`}>
+                        <Button size="sm" variant="secondary">
+                          <Play className="h-3 w-3 fill-current text-[#4F9A66]" />
+                          Focus
+                        </Button>
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </Card>
 
         {/* Middle Row: Practice Activity Heatmap (2 cols) + Quick Actions (1 col) */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

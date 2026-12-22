@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/modal';
 
 const QUICK_ROUTES = [
   { label: 'Dashboard', href: '/dashboard' },
+  { label: 'Work Planner & Tasks', href: '/planner' },
   { label: 'My Skills', href: '/skills' },
   { label: 'Focus Timer', href: '/focus' },
   { label: 'Session History', href: '/sessions' },

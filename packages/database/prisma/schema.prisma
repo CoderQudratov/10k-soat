@@ -125,6 +125,20 @@ enum NotificationStatus {
   FAILED
 }
 
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  ARCHIVED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
 enum SyncOperation {
   MANUAL_SESSION_CREATE
   JOURNAL_CREATE
@@ -132,6 +146,9 @@ enum SyncOperation {
   JOURNAL_DELETE
   USER_SKILL_UPDATE
   SETTINGS_UPDATE
+  TASK_CREATE
+  TASK_UPDATE
+  TASK_DELETE
 }
 
 enum SyncMutationStatus {
@@ -167,6 +184,7 @@ model User {
   masteryGoals        MasteryGoal[]
   focusSessions       FocusSession[]
   practiceJournals    PracticeJournal[]
+  practiceTasks       PracticeTask[]
   dailyActivities     DailyActivity[]
   dailySkillActivities DailySkillActivity[]
   streaks             Streak[]
@@ -368,6 +386,7 @@ model UserSkill {
   masteryGoals         MasteryGoal[]
   focusSessions        FocusSession[]
   practiceJournals     PracticeJournal[]
+  practiceTasks        PracticeTask[]
   dailySkillActivities DailySkillActivity[]
   streaks              Streak[]
 
@@ -473,6 +492,34 @@ model PracticeJournal {
   @@index([userId, deletedAt, createdAt(sort: Desc)])
   @@index([userId, updatedAt])
   @@map("practice_journals")
+}
+
+model PracticeTask {
+  id               String       @id @default(uuid()) @db.Uuid
+  userId           String       @map("user_id") @db.Uuid
+  userSkillId      String?      @map("user_skill_id") @db.Uuid
+  title            String       @db.VarChar(200)
+  description      String?      @db.Text
+  status           TaskStatus   @default(TODO)
+  priority         TaskPriority @default(MEDIUM)
+  plannedDate      DateTime?    @map("planned_date") @db.Date
+  estimatedMinutes Int?         @map("estimated_minutes")
+  completedAt      DateTime?    @map("completed_at") @db.Timestamptz(3)
+  sortOrder        Int          @default(0) @map("sort_order")
+  idempotencyKey   String?      @map("idempotency_key") @db.VarChar(128)
+  version          Int          @default(1)
+  deletedAt        DateTime?    @map("deleted_at") @db.Timestamptz(3)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userSkill UserSkill? @relation(fields: [userSkillId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, deletedAt, status, plannedDate])
+  @@index([userId, updatedAt])
+  @@index([userSkillId])
+  @@map("practice_tasks")
 }
 
 // ============================================================================

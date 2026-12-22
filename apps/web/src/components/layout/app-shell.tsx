@@ -11,6 +11,7 @@ import {
   Bell,
   BookOpen,
   Calendar,
+  CheckSquare,
   Compass,
   FileText,
   Home,
@@ -31,6 +32,7 @@ import { CommandPalette } from '@/components/features/command-palette';
 
 const SIDEBAR_PRIMARY = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
+  { href: '/planner', label: 'Planner', icon: CheckSquare },
   { href: '/skills', label: 'My Skills', icon: Layers, badgeType: 'skills' as const },
   { href: '/focus', label: 'Focus Timer', icon: Timer, badgeType: 'activeTimer' as const },
   { href: '/sessions', label: 'Sessions', icon: FileText },
@@ -47,9 +49,9 @@ const SIDEBAR_SECONDARY = [
 
 const TOP_TABS = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
+  { href: '/planner', label: 'Planner', icon: CheckSquare },
   { href: '/skills', label: 'Skills', icon: Layers },
   { href: '/focus', label: 'Focus', icon: Timer },
-  { href: '/sessions', label: 'Sessions', icon: FileText },
   { href: '/analytics', label: 'Analytics', icon: BarChart3 },
 ];
 

@@ -5,11 +5,13 @@ import type {
   CreateGoalDto,
   CreateJournalDto,
   CreateManualSessionDto,
+  CreateTaskDto,
   CreateUserSkillDto,
   DeviceInput,
   ListFocusSessionsQuery,
   ListJournalQuery,
   ListNotificationsQuery,
+  ListTasksQuery,
   LoginDto,
   RegisterDto,
   SessionTransitionDto,
@@ -21,6 +23,7 @@ import type {
   UpdateJournalDto,
   UpdateProfileDto,
   UpdateSettingsDto,
+  UpdateTaskDto,
   UpdateUserDto,
   UpdateUserSkillDto,
 } from '@10k-soat/contracts';
@@ -40,6 +43,7 @@ import type {
   GoalWithProgressResponse,
   JournalEntryResponse,
   NotificationsListResponse,
+  PracticeTaskResponse,
   SkillAnalyticsResponse,
   SkillCatalogItem,
   SkillCategoryResponse,
@@ -619,6 +623,45 @@ export class TenKSoatClient {
       method: 'POST',
       body: JSON.stringify({}),
     });
+  }
+
+  // --- Tasks & Work Planner ---
+  listTasks(query: Partial<ListTasksQuery> = {}) {
+    return this.request<PracticeTaskResponse[]>(
+      `/tasks${buildQueryString({
+        status: query.status,
+        priority: query.priority,
+        userSkillId: query.userSkillId,
+        plannedDate: query.plannedDate,
+        from: query.from,
+        to: query.to,
+        includeCompleted: query.includeCompleted,
+        limit: query.limit,
+      })}`,
+    );
+  }
+
+  getTask(id: string) {
+    return this.request<PracticeTaskResponse>(`/tasks/${id}`);
+  }
+
+  createTask(dto: CreateTaskDto) {
+    return this.request<PracticeTaskResponse>('/tasks', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+      idempotencyKey: dto.idempotencyKey,
+    });
+  }
+
+  updateTask(id: string, dto: UpdateTaskDto) {
+    return this.request<PracticeTaskResponse>(`/tasks/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(dto),
+    });
+  }
+
+  deleteTask(id: string) {
+    return this.request<void>(`/tasks/${id}`, { method: 'DELETE' });
   }
 
   // --- Sync ---

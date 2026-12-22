@@ -10,6 +10,8 @@ import type {
   NotificationChannel,
   NotificationStatus,
   NotificationType,
+  TaskPriority,
+  TaskStatus,
   UserRole,
   UserSkillStatus,
   UserStatus,
@@ -358,4 +360,27 @@ export interface NotificationItemResponse {
 export interface NotificationsListResponse {
   items: NotificationItemResponse[];
   unreadCount: number;
+}
+
+export interface PracticeTaskResponse {
+  id: string;
+  userId: string;
+  userSkillId: string | null;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  plannedDate: string | null;
+  estimatedMinutes: number | null;
+  completedAt: string | null;
+  sortOrder: number;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  userSkill?: {
+    id: string;
+    customName: string | null;
+    colorHex: string | null;
+    skill: { id: string; name: string; slug: string };
+  } | null;
 }

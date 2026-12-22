@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { computeLiveSessionMetrics, type HydratedSessionSnapshot } from '@10k-soat/api-client';
 import type { FocusMode } from '@10k-soat/contracts';
@@ -26,14 +27,29 @@ const MODES: Array<{ value: FocusMode; label: string; defaultMins?: number }> = 
 
 export function TimerScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ skillId?: string; title?: string; minutes?: string }>();
   const queryClient = useQueryClient();
   const { hasToken } = useMobileAuth();
 
-  const [selectedSkillId, setSelectedSkillId] = useState('');
+  const [selectedSkillId, setSelectedSkillId] = useState(params.skillId ?? '');
   const [mode, setMode] = useState<FocusMode>('POMODORO');
-  const [notes, setNotes] = useState('');
+  const [customMinutes, setCustomMinutes] = useState('45');
+  const [notes, setNotes] = useState(params.title ?? '');
   const [now, setNow] = useState(() => new Date());
   const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    if (params.skillId) setSelectedSkillId(params.skillId);
+    if (params.title) setNotes(params.title);
+    if (params.minutes) {
+      const m = Number(params.minutes);
+      if (Number.isFinite(m) && m >= 1 && m <= 960) {
+        const rounded = Math.round(m);
+        setCustomMinutes(String(rounded));
+        setMode(rounded === 25 ? 'POMODORO' : rounded === 50 ? 'DEEP_WORK' : 'CUSTOM');
+      }
+    }
+  }, [params.skillId, params.title, params.minutes]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -69,16 +85,22 @@ export function TimerScreen() {
 
   const startMutation = useMutation({
     mutationFn: () => {
-      const def = MODES.find((m) => m.value === mode)?.defaultMins;
+      const plannedMins =
+        mode === 'CUSTOM'
+          ? Math.max(1, Math.min(960, Number(customMinutes) || 45))
+          : MODES.find((m) => m.value === mode)?.defaultMins;
       return mobileApiClient.startSession({
         userSkillId: selectedSkillId,
         mode,
-        plannedDurationSeconds: def ? def * 60 : undefined,
+        plannedDurationSeconds: plannedMins ? plannedMins * 60 : undefined,
         idempotencyKey: `mob-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         notes: notes.trim() || undefined,
       });
     },
     onSuccess: async () => {
+      if (process.env.EXPO_OS === 'ios') {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      }
       setErrorMsg('');
       await invalidate();
     },
@@ -102,6 +124,9 @@ export function TimerScreen() {
           return mobileApiClient.endBreak(active.id);
         case 'complete': {
           const res = await mobileApiClient.completeSession(active.id);
+          if (process.env.EXPO_OS === 'ios') {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          }
           router.push(`/modals/create-journal?focusSessionId=${res.data.session.id}&userSkillId=${res.data.session.userSkillId}`);
           return res;
         }
@@ -148,7 +173,9 @@ export function TimerScreen() {
       ? activePlanned
         ? Math.max(0, activePlanned - live.focusedSeconds)
         : live.focusedSeconds
-      : (MODES.find((m) => m.value === mode)?.defaultMins ?? 0) * 60;
+      : mode === 'CUSTOM'
+        ? Math.max(1, Number(customMinutes) || 45) * 60
+        : (MODES.find((m) => m.value === mode)?.defaultMins ?? 0) * 60;
 
   const ringPercent =
     active && live
@@ -197,6 +224,17 @@ export function TimerScreen() {
               {formatTimerClock(clockSeconds)}
             </ThemedText>
           </CircularTimer>
+
+          {mode === 'CUSTOM' ? (
+            <View style={{ width: '100%' }}>
+              <Input
+                label="Custom Duration (Minutes)"
+                value={customMinutes}
+                onChangeText={setCustomMinutes}
+                keyboardType="numeric"
+              />
+            </View>
+          ) : null}
 
           <View style={{ width: '100%', gap: spacing.xs }}>
             <ThemedText variant="caption" style={{ fontWeight: '600' }}>

@@ -47,6 +47,7 @@ function RootNavigator() {
       <Stack.Screen name="auth/register" options={{ title: 'Create Account' }} />
       <Stack.Screen name="auth/recover" options={{ title: 'Reset Password' }} />
       <Stack.Screen name="skills/[id]" options={{ title: 'Skill Details' }} />
+      <Stack.Screen name="planner" options={{ title: 'Work Planner' }} />
       <Stack.Screen name="sessions/index" options={{ title: 'Session History' }} />
       <Stack.Screen name="sessions/[id]" options={{ title: 'Session Details' }} />
       <Stack.Screen name="journal/index" options={{ title: 'Practice Journal' }} />

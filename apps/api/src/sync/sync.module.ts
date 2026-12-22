@@ -1,10 +1,12 @@
 import {
   createJournalSchema,
   createManualSessionSchema,
+  createTaskSchema,
   syncPullQuerySchema,
   syncPushSchema,
   updateJournalSchema,
   updateSettingsSchema,
+  updateTaskSchema,
   updateUserSkillSchema,
   type SyncMutationItem,
   type SyncMutationReceipt,
@@ -34,6 +36,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsModule, SettingsService } from '../settings/settings.module.js';
 import { SkillsModule } from '../skills/skills.module.js';
 import { SkillsService } from '../skills/skills.service.js';
+import { TasksModule, TasksService } from '../tasks/tasks.module.js';
 
 @Injectable()
 export class SyncService {
@@ -43,6 +46,7 @@ export class SyncService {
     private readonly journal: JournalService,
     private readonly skills: SkillsService,
     private readonly settings: SettingsService,
+    private readonly tasks: TasksService,
   ) {}
 
   async push(userId: string, timezone: string, dto: SyncPushDto) {
@@ -226,6 +230,55 @@ export class SyncService {
             serverVersion: updated.version,
           };
         }
+
+        case 'TASK_CREATE': {
+          const parsed = createTaskSchema.parse({
+            ...item.payload,
+            idempotencyKey: item.payload.idempotencyKey ?? item.clientMutationId,
+          });
+          const created = await this.tasks.createTask(userId, parsed);
+          return {
+            clientMutationId: item.clientMutationId,
+            status: 'APPLIED',
+            serverEntityId: created.id,
+            serverVersion: created.version,
+          };
+        }
+
+        case 'TASK_UPDATE': {
+          if (!item.entityId) throw new BadRequestException('entityId is required');
+          const existing = await this.prisma.practiceTask.findFirst({
+            where: { id: item.entityId, userId, deletedAt: null },
+          });
+          if (!existing) throw new NotFoundException('Task not found');
+          if (item.expectedVersion !== undefined && existing.version !== item.expectedVersion) {
+            return {
+              clientMutationId: item.clientMutationId,
+              status: 'CONFLICT',
+              serverEntityId: existing.id,
+              serverVersion: existing.version,
+              reason: `Version mismatch: expected ${item.expectedVersion}, server is ${existing.version}`,
+            };
+          }
+          const parsed = updateTaskSchema.parse(item.payload);
+          const updated = await this.tasks.updateTask(userId, item.entityId, parsed);
+          return {
+            clientMutationId: item.clientMutationId,
+            status: 'APPLIED',
+            serverEntityId: updated.id,
+            serverVersion: updated.version,
+          };
+        }
+
+        case 'TASK_DELETE': {
+          if (!item.entityId) throw new BadRequestException('entityId is required');
+          await this.tasks.deleteTask(userId, item.entityId);
+          return {
+            clientMutationId: item.clientMutationId,
+            status: 'APPLIED',
+            serverEntityId: item.entityId,
+          };
+        }
       }
     } catch (err) {
       if (err instanceof ConflictException) {
@@ -264,6 +317,7 @@ export class SyncService {
       masteryGoals,
       focusSessions,
       journals,
+      tasks,
       streaks,
       achievements,
       notifications,
@@ -290,6 +344,11 @@ export class SyncService {
         take: 200,
       }),
       this.prisma.practiceJournal.findMany({
+        where: { userId, updatedAt: { gt: cursorDate } },
+        orderBy: { updatedAt: 'asc' },
+        take: 200,
+      }),
+      this.prisma.practiceTask.findMany({
         where: { userId, updatedAt: { gt: cursorDate } },
         orderBy: { updatedAt: 'asc' },
         take: 200,
@@ -332,6 +391,10 @@ export class SyncService {
         masteryGoals,
         focusSessions,
         journals,
+        tasks: tasks.map((t) => ({
+          ...t,
+          plannedDate: t.plannedDate ? t.plannedDate.toISOString().slice(0, 10) : null,
+        })),
         streaks,
         achievements,
         notifications,
@@ -367,7 +430,7 @@ export class SyncController {
 }
 
 @Module({
-  imports: [FocusSessionsModule, JournalModule, SkillsModule, SettingsModule],
+  imports: [FocusSessionsModule, JournalModule, SkillsModule, SettingsModule, TasksModule],
   controllers: [SyncController],
   providers: [SyncService],
   exports: [SyncService],

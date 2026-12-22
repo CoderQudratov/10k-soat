@@ -412,6 +412,7 @@ export const ModelName = {
   FocusSession: 'FocusSession',
   FocusSessionEvent: 'FocusSessionEvent',
   PracticeJournal: 'PracticeJournal',
+  PracticeTask: 'PracticeTask',
   DailyActivity: 'DailyActivity',
   DailySkillActivity: 'DailySkillActivity',
   Streak: 'Streak',
@@ -436,7 +437,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "authAccount" | "authSession" | "verificationToken" | "userProfile" | "userSettings" | "device" | "skillCategory" | "skillSubcategory" | "skill" | "userSkill" | "masteryGoal" | "focusSession" | "focusSessionEvent" | "practiceJournal" | "dailyActivity" | "dailySkillActivity" | "streak" | "achievement" | "userAchievement" | "notification" | "syncCursor" | "syncMutationLog" | "auditLog"
+    modelProps: "user" | "authAccount" | "authSession" | "verificationToken" | "userProfile" | "userSettings" | "device" | "skillCategory" | "skillSubcategory" | "skill" | "userSkill" | "masteryGoal" | "focusSession" | "focusSessionEvent" | "practiceJournal" | "practiceTask" | "dailyActivity" | "dailySkillActivity" | "streak" | "achievement" | "userAchievement" | "notification" | "syncCursor" | "syncMutationLog" | "auditLog"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1550,6 +1551,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    PracticeTask: {
+      payload: Prisma.$PracticeTaskPayload<ExtArgs>
+      fields: Prisma.PracticeTaskFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PracticeTaskFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PracticeTaskPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PracticeTaskFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PracticeTaskPayload>
+        }
+        findFirst: {
+          args: Prisma.PracticeTaskFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PracticeTaskPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PracticeTaskFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PracticeTaskPayload>
+        }
+        findMany: {
+          args: Prisma.PracticeTaskFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PracticeTaskPayload>[]
+        }
+        create: {
+          args: Prisma.PracticeTaskCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PracticeTaskPayload>
+        }
+        createMany: {
+          args: Prisma.PracticeTaskCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PracticeTaskCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PracticeTaskPayload>[]
+        }
+        delete: {
+          args: Prisma.PracticeTaskDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PracticeTaskPayload>
+        }
+        update: {
+          args: Prisma.PracticeTaskUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PracticeTaskPayload>
+        }
+        deleteMany: {
+          args: Prisma.PracticeTaskDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PracticeTaskUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PracticeTaskUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PracticeTaskPayload>[]
+        }
+        upsert: {
+          args: Prisma.PracticeTaskUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PracticeTaskPayload>
+        }
+        aggregate: {
+          args: Prisma.PracticeTaskAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePracticeTask>
+        }
+        groupBy: {
+          args: Prisma.PracticeTaskGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PracticeTaskGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PracticeTaskCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PracticeTaskCountAggregateOutputType> | number
+        }
+      }
+    }
     DailyActivity: {
       payload: Prisma.$DailyActivityPayload<ExtArgs>
       fields: Prisma.DailyActivityFieldRefs
@@ -2499,6 +2574,28 @@ export const PracticeJournalScalarFieldEnum = {
 export type PracticeJournalScalarFieldEnum = (typeof PracticeJournalScalarFieldEnum)[keyof typeof PracticeJournalScalarFieldEnum]
 
 
+export const PracticeTaskScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  userSkillId: 'userSkillId',
+  title: 'title',
+  description: 'description',
+  status: 'status',
+  priority: 'priority',
+  plannedDate: 'plannedDate',
+  estimatedMinutes: 'estimatedMinutes',
+  completedAt: 'completedAt',
+  sortOrder: 'sortOrder',
+  idempotencyKey: 'idempotencyKey',
+  version: 'version',
+  deletedAt: 'deletedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PracticeTaskScalarFieldEnum = (typeof PracticeTaskScalarFieldEnum)[keyof typeof PracticeTaskScalarFieldEnum]
+
+
 export const DailyActivityScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
@@ -2900,6 +2997,34 @@ export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$Prisma
 
 
 /**
+ * Reference to a field of type 'TaskStatus'
+ */
+export type EnumTaskStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TaskStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'TaskStatus[]'
+ */
+export type ListEnumTaskStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TaskStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'TaskPriority'
+ */
+export type EnumTaskPriorityFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TaskPriority'>
+    
+
+
+/**
+ * Reference to a field of type 'TaskPriority[]'
+ */
+export type ListEnumTaskPriorityFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TaskPriority[]'>
+    
+
+
+/**
  * Reference to a field of type 'AchievementCategory'
  */
 export type EnumAchievementCategoryFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AchievementCategory'>
@@ -3162,6 +3287,7 @@ export type GlobalOmitConfig = {
   focusSession?: Prisma.FocusSessionOmit
   focusSessionEvent?: Prisma.FocusSessionEventOmit
   practiceJournal?: Prisma.PracticeJournalOmit
+  practiceTask?: Prisma.PracticeTaskOmit
   dailyActivity?: Prisma.DailyActivityOmit
   dailySkillActivity?: Prisma.DailySkillActivityOmit
   streak?: Prisma.StreakOmit

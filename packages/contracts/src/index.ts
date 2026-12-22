@@ -5,5 +5,6 @@ export * from './users.js';
 export * from './skills.js';
 export * from './sessions.js';
 export * from './journal.js';
+export * from './tasks.js';
 export * from './analytics.js';
 export * from './sync.js';

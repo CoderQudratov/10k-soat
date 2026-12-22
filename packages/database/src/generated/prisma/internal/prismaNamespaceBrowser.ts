@@ -66,6 +66,7 @@ export const ModelName = {
   FocusSession: 'FocusSession',
   FocusSessionEvent: 'FocusSessionEvent',
   PracticeJournal: 'PracticeJournal',
+  PracticeTask: 'PracticeTask',
   DailyActivity: 'DailyActivity',
   DailySkillActivity: 'DailySkillActivity',
   Streak: 'Streak',
@@ -335,6 +336,28 @@ export const PracticeJournalScalarFieldEnum = {
 } as const
 
 export type PracticeJournalScalarFieldEnum = (typeof PracticeJournalScalarFieldEnum)[keyof typeof PracticeJournalScalarFieldEnum]
+
+
+export const PracticeTaskScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  userSkillId: 'userSkillId',
+  title: 'title',
+  description: 'description',
+  status: 'status',
+  priority: 'priority',
+  plannedDate: 'plannedDate',
+  estimatedMinutes: 'estimatedMinutes',
+  completedAt: 'completedAt',
+  sortOrder: 'sortOrder',
+  idempotencyKey: 'idempotencyKey',
+  version: 'version',
+  deletedAt: 'deletedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PracticeTaskScalarFieldEnum = (typeof PracticeTaskScalarFieldEnum)[keyof typeof PracticeTaskScalarFieldEnum]
 
 
 export const DailyActivityScalarFieldEnum = {

@@ -77,6 +77,12 @@ export type NotificationChannel = z.infer<typeof NotificationChannelSchema>;
 export const NotificationStatusSchema = z.enum(['PENDING', 'SENT', 'READ', 'FAILED']);
 export type NotificationStatus = z.infer<typeof NotificationStatusSchema>;
 
+export const TaskStatusSchema = z.enum(['TODO', 'IN_PROGRESS', 'DONE', 'ARCHIVED']);
+export type TaskStatus = z.infer<typeof TaskStatusSchema>;
+
+export const TaskPrioritySchema = z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']);
+export type TaskPriority = z.infer<typeof TaskPrioritySchema>;
+
 export const SyncOperationSchema = z.enum([
   'MANUAL_SESSION_CREATE',
   'JOURNAL_CREATE',
@@ -84,6 +90,9 @@ export const SyncOperationSchema = z.enum([
   'JOURNAL_DELETE',
   'USER_SKILL_UPDATE',
   'SETTINGS_UPDATE',
+  'TASK_CREATE',
+  'TASK_UPDATE',
+  'TASK_DELETE',
 ]);
 export type SyncOperation = z.infer<typeof SyncOperationSchema>;
 

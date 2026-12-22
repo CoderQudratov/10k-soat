@@ -232,6 +232,7 @@ export type UserWhereInput = {
   masteryGoals?: Prisma.MasteryGoalListRelationFilter
   focusSessions?: Prisma.FocusSessionListRelationFilter
   practiceJournals?: Prisma.PracticeJournalListRelationFilter
+  practiceTasks?: Prisma.PracticeTaskListRelationFilter
   dailyActivities?: Prisma.DailyActivityListRelationFilter
   dailySkillActivities?: Prisma.DailySkillActivityListRelationFilter
   streaks?: Prisma.StreakListRelationFilter
@@ -264,6 +265,7 @@ export type UserOrderByWithRelationInput = {
   masteryGoals?: Prisma.MasteryGoalOrderByRelationAggregateInput
   focusSessions?: Prisma.FocusSessionOrderByRelationAggregateInput
   practiceJournals?: Prisma.PracticeJournalOrderByRelationAggregateInput
+  practiceTasks?: Prisma.PracticeTaskOrderByRelationAggregateInput
   dailyActivities?: Prisma.DailyActivityOrderByRelationAggregateInput
   dailySkillActivities?: Prisma.DailySkillActivityOrderByRelationAggregateInput
   streaks?: Prisma.StreakOrderByRelationAggregateInput
@@ -299,6 +301,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   masteryGoals?: Prisma.MasteryGoalListRelationFilter
   focusSessions?: Prisma.FocusSessionListRelationFilter
   practiceJournals?: Prisma.PracticeJournalListRelationFilter
+  practiceTasks?: Prisma.PracticeTaskListRelationFilter
   dailyActivities?: Prisma.DailyActivityListRelationFilter
   dailySkillActivities?: Prisma.DailySkillActivityListRelationFilter
   streaks?: Prisma.StreakListRelationFilter
@@ -363,6 +366,7 @@ export type UserCreateInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -395,6 +399,7 @@ export type UserUncheckedCreateInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -427,6 +432,7 @@ export type UserUpdateInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -459,6 +465,7 @@ export type UserUncheckedUpdateInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -738,6 +745,20 @@ export type UserUpdateOneRequiredWithoutPracticeJournalsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutPracticeJournalsInput, Prisma.UserUpdateWithoutPracticeJournalsInput>, Prisma.UserUncheckedUpdateWithoutPracticeJournalsInput>
 }
 
+export type UserCreateNestedOneWithoutPracticeTasksInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutPracticeTasksInput, Prisma.UserUncheckedCreateWithoutPracticeTasksInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutPracticeTasksInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutPracticeTasksNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutPracticeTasksInput, Prisma.UserUncheckedCreateWithoutPracticeTasksInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutPracticeTasksInput
+  upsert?: Prisma.UserUpsertWithoutPracticeTasksInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutPracticeTasksInput, Prisma.UserUpdateWithoutPracticeTasksInput>, Prisma.UserUncheckedUpdateWithoutPracticeTasksInput>
+}
+
 export type UserCreateNestedOneWithoutDailyActivitiesInput = {
   create?: Prisma.XOR<Prisma.UserCreateWithoutDailyActivitiesInput, Prisma.UserUncheckedCreateWithoutDailyActivitiesInput>
   connectOrCreate?: Prisma.UserCreateOrConnectWithoutDailyActivitiesInput
@@ -872,6 +893,7 @@ export type UserCreateWithoutAuthAccountsInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -903,6 +925,7 @@ export type UserUncheckedCreateWithoutAuthAccountsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -950,6 +973,7 @@ export type UserUpdateWithoutAuthAccountsInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -981,6 +1005,7 @@ export type UserUncheckedUpdateWithoutAuthAccountsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -1012,6 +1037,7 @@ export type UserCreateWithoutAuthSessionsInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -1043,6 +1069,7 @@ export type UserUncheckedCreateWithoutAuthSessionsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -1090,6 +1117,7 @@ export type UserUpdateWithoutAuthSessionsInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -1121,6 +1149,7 @@ export type UserUncheckedUpdateWithoutAuthSessionsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -1152,6 +1181,7 @@ export type UserCreateWithoutVerificationTokensInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -1183,6 +1213,7 @@ export type UserUncheckedCreateWithoutVerificationTokensInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -1230,6 +1261,7 @@ export type UserUpdateWithoutVerificationTokensInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -1261,6 +1293,7 @@ export type UserUncheckedUpdateWithoutVerificationTokensInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -1292,6 +1325,7 @@ export type UserCreateWithoutProfileInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -1323,6 +1357,7 @@ export type UserUncheckedCreateWithoutProfileInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -1370,6 +1405,7 @@ export type UserUpdateWithoutProfileInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -1401,6 +1437,7 @@ export type UserUncheckedUpdateWithoutProfileInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -1432,6 +1469,7 @@ export type UserCreateWithoutSettingsInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -1463,6 +1501,7 @@ export type UserUncheckedCreateWithoutSettingsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -1510,6 +1549,7 @@ export type UserUpdateWithoutSettingsInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -1541,6 +1581,7 @@ export type UserUncheckedUpdateWithoutSettingsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -1572,6 +1613,7 @@ export type UserCreateWithoutDevicesInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -1603,6 +1645,7 @@ export type UserUncheckedCreateWithoutDevicesInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -1650,6 +1693,7 @@ export type UserUpdateWithoutDevicesInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -1681,6 +1725,7 @@ export type UserUncheckedUpdateWithoutDevicesInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -1713,6 +1758,7 @@ export type UserCreateWithoutCustomSkillsInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -1744,6 +1790,7 @@ export type UserUncheckedCreateWithoutCustomSkillsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -1791,6 +1838,7 @@ export type UserUpdateWithoutCustomSkillsInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -1822,6 +1870,7 @@ export type UserUncheckedUpdateWithoutCustomSkillsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -1852,6 +1901,7 @@ export type UserCreateWithoutUserSkillsInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -1883,6 +1933,7 @@ export type UserUncheckedCreateWithoutUserSkillsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -1930,6 +1981,7 @@ export type UserUpdateWithoutUserSkillsInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -1961,6 +2013,7 @@ export type UserUncheckedUpdateWithoutUserSkillsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -1992,6 +2045,7 @@ export type UserCreateWithoutMasteryGoalsInput = {
   userSkills?: Prisma.UserSkillCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -2023,6 +2077,7 @@ export type UserUncheckedCreateWithoutMasteryGoalsInput = {
   userSkills?: Prisma.UserSkillUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -2070,6 +2125,7 @@ export type UserUpdateWithoutMasteryGoalsInput = {
   userSkills?: Prisma.UserSkillUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -2101,6 +2157,7 @@ export type UserUncheckedUpdateWithoutMasteryGoalsInput = {
   userSkills?: Prisma.UserSkillUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -2132,6 +2189,7 @@ export type UserCreateWithoutFocusSessionsInput = {
   userSkills?: Prisma.UserSkillCreateNestedManyWithoutUserInput
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -2163,6 +2221,7 @@ export type UserUncheckedCreateWithoutFocusSessionsInput = {
   userSkills?: Prisma.UserSkillUncheckedCreateNestedManyWithoutUserInput
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -2210,6 +2269,7 @@ export type UserUpdateWithoutFocusSessionsInput = {
   userSkills?: Prisma.UserSkillUpdateManyWithoutUserNestedInput
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -2241,6 +2301,7 @@ export type UserUncheckedUpdateWithoutFocusSessionsInput = {
   userSkills?: Prisma.UserSkillUncheckedUpdateManyWithoutUserNestedInput
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -2272,6 +2333,7 @@ export type UserCreateWithoutPracticeJournalsInput = {
   userSkills?: Prisma.UserSkillCreateNestedManyWithoutUserInput
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -2303,6 +2365,7 @@ export type UserUncheckedCreateWithoutPracticeJournalsInput = {
   userSkills?: Prisma.UserSkillUncheckedCreateNestedManyWithoutUserInput
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -2350,6 +2413,7 @@ export type UserUpdateWithoutPracticeJournalsInput = {
   userSkills?: Prisma.UserSkillUpdateManyWithoutUserNestedInput
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -2381,6 +2445,151 @@ export type UserUncheckedUpdateWithoutPracticeJournalsInput = {
   userSkills?: Prisma.UserSkillUncheckedUpdateManyWithoutUserNestedInput
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
+  dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
+  dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
+  streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
+  userAchievements?: Prisma.UserAchievementUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  syncCursors?: Prisma.SyncCursorUncheckedUpdateManyWithoutUserNestedInput
+  syncMutationLogs?: Prisma.SyncMutationLogUncheckedUpdateManyWithoutUserNestedInput
+  auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
+  customSkills?: Prisma.SkillUncheckedUpdateManyWithoutCreatedByNestedInput
+}
+
+export type UserCreateWithoutPracticeTasksInput = {
+  id?: string
+  email: string
+  passwordHash?: string | null
+  role?: $Enums.UserRole
+  status?: $Enums.UserStatus
+  emailVerifiedAt?: Date | string | null
+  lastLoginAt?: Date | string | null
+  deletedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  authAccounts?: Prisma.AuthAccountCreateNestedManyWithoutUserInput
+  authSessions?: Prisma.AuthSessionCreateNestedManyWithoutUserInput
+  verificationTokens?: Prisma.VerificationTokenCreateNestedManyWithoutUserInput
+  profile?: Prisma.UserProfileCreateNestedOneWithoutUserInput
+  settings?: Prisma.UserSettingsCreateNestedOneWithoutUserInput
+  devices?: Prisma.DeviceCreateNestedManyWithoutUserInput
+  userSkills?: Prisma.UserSkillCreateNestedManyWithoutUserInput
+  masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
+  focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
+  practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
+  dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
+  streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
+  userAchievements?: Prisma.UserAchievementCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  syncCursors?: Prisma.SyncCursorCreateNestedManyWithoutUserInput
+  syncMutationLogs?: Prisma.SyncMutationLogCreateNestedManyWithoutUserInput
+  auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
+  customSkills?: Prisma.SkillCreateNestedManyWithoutCreatedByInput
+}
+
+export type UserUncheckedCreateWithoutPracticeTasksInput = {
+  id?: string
+  email: string
+  passwordHash?: string | null
+  role?: $Enums.UserRole
+  status?: $Enums.UserStatus
+  emailVerifiedAt?: Date | string | null
+  lastLoginAt?: Date | string | null
+  deletedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  authAccounts?: Prisma.AuthAccountUncheckedCreateNestedManyWithoutUserInput
+  authSessions?: Prisma.AuthSessionUncheckedCreateNestedManyWithoutUserInput
+  verificationTokens?: Prisma.VerificationTokenUncheckedCreateNestedManyWithoutUserInput
+  profile?: Prisma.UserProfileUncheckedCreateNestedOneWithoutUserInput
+  settings?: Prisma.UserSettingsUncheckedCreateNestedOneWithoutUserInput
+  devices?: Prisma.DeviceUncheckedCreateNestedManyWithoutUserInput
+  userSkills?: Prisma.UserSkillUncheckedCreateNestedManyWithoutUserInput
+  masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
+  focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
+  practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
+  dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
+  streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
+  userAchievements?: Prisma.UserAchievementUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  syncCursors?: Prisma.SyncCursorUncheckedCreateNestedManyWithoutUserInput
+  syncMutationLogs?: Prisma.SyncMutationLogUncheckedCreateNestedManyWithoutUserInput
+  auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
+  customSkills?: Prisma.SkillUncheckedCreateNestedManyWithoutCreatedByInput
+}
+
+export type UserCreateOrConnectWithoutPracticeTasksInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutPracticeTasksInput, Prisma.UserUncheckedCreateWithoutPracticeTasksInput>
+}
+
+export type UserUpsertWithoutPracticeTasksInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutPracticeTasksInput, Prisma.UserUncheckedUpdateWithoutPracticeTasksInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutPracticeTasksInput, Prisma.UserUncheckedCreateWithoutPracticeTasksInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutPracticeTasksInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutPracticeTasksInput, Prisma.UserUncheckedUpdateWithoutPracticeTasksInput>
+}
+
+export type UserUpdateWithoutPracticeTasksInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  emailVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  authAccounts?: Prisma.AuthAccountUpdateManyWithoutUserNestedInput
+  authSessions?: Prisma.AuthSessionUpdateManyWithoutUserNestedInput
+  verificationTokens?: Prisma.VerificationTokenUpdateManyWithoutUserNestedInput
+  profile?: Prisma.UserProfileUpdateOneWithoutUserNestedInput
+  settings?: Prisma.UserSettingsUpdateOneWithoutUserNestedInput
+  devices?: Prisma.DeviceUpdateManyWithoutUserNestedInput
+  userSkills?: Prisma.UserSkillUpdateManyWithoutUserNestedInput
+  masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
+  focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
+  practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
+  dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
+  streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
+  userAchievements?: Prisma.UserAchievementUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  syncCursors?: Prisma.SyncCursorUpdateManyWithoutUserNestedInput
+  syncMutationLogs?: Prisma.SyncMutationLogUpdateManyWithoutUserNestedInput
+  auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
+  customSkills?: Prisma.SkillUpdateManyWithoutCreatedByNestedInput
+}
+
+export type UserUncheckedUpdateWithoutPracticeTasksInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  emailVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  authAccounts?: Prisma.AuthAccountUncheckedUpdateManyWithoutUserNestedInput
+  authSessions?: Prisma.AuthSessionUncheckedUpdateManyWithoutUserNestedInput
+  verificationTokens?: Prisma.VerificationTokenUncheckedUpdateManyWithoutUserNestedInput
+  profile?: Prisma.UserProfileUncheckedUpdateOneWithoutUserNestedInput
+  settings?: Prisma.UserSettingsUncheckedUpdateOneWithoutUserNestedInput
+  devices?: Prisma.DeviceUncheckedUpdateManyWithoutUserNestedInput
+  userSkills?: Prisma.UserSkillUncheckedUpdateManyWithoutUserNestedInput
+  masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
+  focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
+  practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -2413,6 +2622,7 @@ export type UserCreateWithoutDailyActivitiesInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
   userAchievements?: Prisma.UserAchievementCreateNestedManyWithoutUserInput
@@ -2444,6 +2654,7 @@ export type UserUncheckedCreateWithoutDailyActivitiesInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
   userAchievements?: Prisma.UserAchievementUncheckedCreateNestedManyWithoutUserInput
@@ -2491,6 +2702,7 @@ export type UserUpdateWithoutDailyActivitiesInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
   userAchievements?: Prisma.UserAchievementUpdateManyWithoutUserNestedInput
@@ -2522,6 +2734,7 @@ export type UserUncheckedUpdateWithoutDailyActivitiesInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
   userAchievements?: Prisma.UserAchievementUncheckedUpdateManyWithoutUserNestedInput
@@ -2553,6 +2766,7 @@ export type UserCreateWithoutDailySkillActivitiesInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
   userAchievements?: Prisma.UserAchievementCreateNestedManyWithoutUserInput
@@ -2584,6 +2798,7 @@ export type UserUncheckedCreateWithoutDailySkillActivitiesInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
   userAchievements?: Prisma.UserAchievementUncheckedCreateNestedManyWithoutUserInput
@@ -2631,6 +2846,7 @@ export type UserUpdateWithoutDailySkillActivitiesInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
   userAchievements?: Prisma.UserAchievementUpdateManyWithoutUserNestedInput
@@ -2662,6 +2878,7 @@ export type UserUncheckedUpdateWithoutDailySkillActivitiesInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
   userAchievements?: Prisma.UserAchievementUncheckedUpdateManyWithoutUserNestedInput
@@ -2693,6 +2910,7 @@ export type UserCreateWithoutStreaksInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   userAchievements?: Prisma.UserAchievementCreateNestedManyWithoutUserInput
@@ -2724,6 +2942,7 @@ export type UserUncheckedCreateWithoutStreaksInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   userAchievements?: Prisma.UserAchievementUncheckedCreateNestedManyWithoutUserInput
@@ -2771,6 +2990,7 @@ export type UserUpdateWithoutStreaksInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   userAchievements?: Prisma.UserAchievementUpdateManyWithoutUserNestedInput
@@ -2802,6 +3022,7 @@ export type UserUncheckedUpdateWithoutStreaksInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   userAchievements?: Prisma.UserAchievementUncheckedUpdateManyWithoutUserNestedInput
@@ -2833,6 +3054,7 @@ export type UserCreateWithoutUserAchievementsInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -2864,6 +3086,7 @@ export type UserUncheckedCreateWithoutUserAchievementsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -2911,6 +3134,7 @@ export type UserUpdateWithoutUserAchievementsInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -2942,6 +3166,7 @@ export type UserUncheckedUpdateWithoutUserAchievementsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -2973,6 +3198,7 @@ export type UserCreateWithoutNotificationsInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -3004,6 +3230,7 @@ export type UserUncheckedCreateWithoutNotificationsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -3051,6 +3278,7 @@ export type UserUpdateWithoutNotificationsInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -3082,6 +3310,7 @@ export type UserUncheckedUpdateWithoutNotificationsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -3113,6 +3342,7 @@ export type UserCreateWithoutSyncCursorsInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -3144,6 +3374,7 @@ export type UserUncheckedCreateWithoutSyncCursorsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -3191,6 +3422,7 @@ export type UserUpdateWithoutSyncCursorsInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -3222,6 +3454,7 @@ export type UserUncheckedUpdateWithoutSyncCursorsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -3253,6 +3486,7 @@ export type UserCreateWithoutSyncMutationLogsInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -3284,6 +3518,7 @@ export type UserUncheckedCreateWithoutSyncMutationLogsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -3331,6 +3566,7 @@ export type UserUpdateWithoutSyncMutationLogsInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -3362,6 +3598,7 @@ export type UserUncheckedUpdateWithoutSyncMutationLogsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -3393,6 +3630,7 @@ export type UserCreateWithoutAuditLogsInput = {
   masteryGoals?: Prisma.MasteryGoalCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakCreateNestedManyWithoutUserInput
@@ -3424,6 +3662,7 @@ export type UserUncheckedCreateWithoutAuditLogsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedCreateNestedManyWithoutUserInput
   focusSessions?: Prisma.FocusSessionUncheckedCreateNestedManyWithoutUserInput
   practiceJournals?: Prisma.PracticeJournalUncheckedCreateNestedManyWithoutUserInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedCreateNestedManyWithoutUserInput
   dailyActivities?: Prisma.DailyActivityUncheckedCreateNestedManyWithoutUserInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedCreateNestedManyWithoutUserInput
   streaks?: Prisma.StreakUncheckedCreateNestedManyWithoutUserInput
@@ -3471,6 +3710,7 @@ export type UserUpdateWithoutAuditLogsInput = {
   masteryGoals?: Prisma.MasteryGoalUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUpdateManyWithoutUserNestedInput
@@ -3502,6 +3742,7 @@ export type UserUncheckedUpdateWithoutAuditLogsInput = {
   masteryGoals?: Prisma.MasteryGoalUncheckedUpdateManyWithoutUserNestedInput
   focusSessions?: Prisma.FocusSessionUncheckedUpdateManyWithoutUserNestedInput
   practiceJournals?: Prisma.PracticeJournalUncheckedUpdateManyWithoutUserNestedInput
+  practiceTasks?: Prisma.PracticeTaskUncheckedUpdateManyWithoutUserNestedInput
   dailyActivities?: Prisma.DailyActivityUncheckedUpdateManyWithoutUserNestedInput
   dailySkillActivities?: Prisma.DailySkillActivityUncheckedUpdateManyWithoutUserNestedInput
   streaks?: Prisma.StreakUncheckedUpdateManyWithoutUserNestedInput
@@ -3526,6 +3767,7 @@ export type UserCountOutputType = {
   masteryGoals: number
   focusSessions: number
   practiceJournals: number
+  practiceTasks: number
   dailyActivities: number
   dailySkillActivities: number
   streaks: number
@@ -3546,6 +3788,7 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   masteryGoals?: boolean | UserCountOutputTypeCountMasteryGoalsArgs
   focusSessions?: boolean | UserCountOutputTypeCountFocusSessionsArgs
   practiceJournals?: boolean | UserCountOutputTypeCountPracticeJournalsArgs
+  practiceTasks?: boolean | UserCountOutputTypeCountPracticeTasksArgs
   dailyActivities?: boolean | UserCountOutputTypeCountDailyActivitiesArgs
   dailySkillActivities?: boolean | UserCountOutputTypeCountDailySkillActivitiesArgs
   streaks?: boolean | UserCountOutputTypeCountStreaksArgs
@@ -3621,6 +3864,13 @@ export type UserCountOutputTypeCountFocusSessionsArgs<ExtArgs extends runtime.Ty
  */
 export type UserCountOutputTypeCountPracticeJournalsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.PracticeJournalWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountPracticeTasksArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.PracticeTaskWhereInput
 }
 
 /**
@@ -3708,6 +3958,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   masteryGoals?: boolean | Prisma.User$masteryGoalsArgs<ExtArgs>
   focusSessions?: boolean | Prisma.User$focusSessionsArgs<ExtArgs>
   practiceJournals?: boolean | Prisma.User$practiceJournalsArgs<ExtArgs>
+  practiceTasks?: boolean | Prisma.User$practiceTasksArgs<ExtArgs>
   dailyActivities?: boolean | Prisma.User$dailyActivitiesArgs<ExtArgs>
   dailySkillActivities?: boolean | Prisma.User$dailySkillActivitiesArgs<ExtArgs>
   streaks?: boolean | Prisma.User$streaksArgs<ExtArgs>
@@ -3771,6 +4022,7 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   masteryGoals?: boolean | Prisma.User$masteryGoalsArgs<ExtArgs>
   focusSessions?: boolean | Prisma.User$focusSessionsArgs<ExtArgs>
   practiceJournals?: boolean | Prisma.User$practiceJournalsArgs<ExtArgs>
+  practiceTasks?: boolean | Prisma.User$practiceTasksArgs<ExtArgs>
   dailyActivities?: boolean | Prisma.User$dailyActivitiesArgs<ExtArgs>
   dailySkillActivities?: boolean | Prisma.User$dailySkillActivitiesArgs<ExtArgs>
   streaks?: boolean | Prisma.User$streaksArgs<ExtArgs>
@@ -3798,6 +4050,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     masteryGoals: Prisma.$MasteryGoalPayload<ExtArgs>[]
     focusSessions: Prisma.$FocusSessionPayload<ExtArgs>[]
     practiceJournals: Prisma.$PracticeJournalPayload<ExtArgs>[]
+    practiceTasks: Prisma.$PracticeTaskPayload<ExtArgs>[]
     dailyActivities: Prisma.$DailyActivityPayload<ExtArgs>[]
     dailySkillActivities: Prisma.$DailySkillActivityPayload<ExtArgs>[]
     streaks: Prisma.$StreakPayload<ExtArgs>[]
@@ -4223,6 +4476,7 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   masteryGoals<T extends Prisma.User$masteryGoalsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$masteryGoalsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$MasteryGoalPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   focusSessions<T extends Prisma.User$focusSessionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$focusSessionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FocusSessionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   practiceJournals<T extends Prisma.User$practiceJournalsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$practiceJournalsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PracticeJournalPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  practiceTasks<T extends Prisma.User$practiceTasksArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$practiceTasksArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PracticeTaskPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   dailyActivities<T extends Prisma.User$dailyActivitiesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$dailyActivitiesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DailyActivityPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   dailySkillActivities<T extends Prisma.User$dailySkillActivitiesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$dailySkillActivitiesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DailySkillActivityPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   streaks<T extends Prisma.User$streaksArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$streaksArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$StreakPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -4891,6 +5145,30 @@ export type User$practiceJournalsArgs<ExtArgs extends runtime.Types.Extensions.I
   take?: number
   skip?: number
   distinct?: Prisma.PracticeJournalScalarFieldEnum | Prisma.PracticeJournalScalarFieldEnum[]
+}
+
+/**
+ * User.practiceTasks
+ */
+export type User$practiceTasksArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PracticeTask
+   */
+  select?: Prisma.PracticeTaskSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the PracticeTask
+   */
+  omit?: Prisma.PracticeTaskOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PracticeTaskInclude<ExtArgs> | null
+  where?: Prisma.PracticeTaskWhereInput
+  orderBy?: Prisma.PracticeTaskOrderByWithRelationInput | Prisma.PracticeTaskOrderByWithRelationInput[]
+  cursor?: Prisma.PracticeTaskWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.PracticeTaskScalarFieldEnum | Prisma.PracticeTaskScalarFieldEnum[]
 }
 
 /**

@@ -93,6 +93,11 @@ export type FocusSessionEvent = Prisma.FocusSessionEventModel
  */
 export type PracticeJournal = Prisma.PracticeJournalModel
 /**
+ * Model PracticeTask
+ * 
+ */
+export type PracticeTask = Prisma.PracticeTaskModel
+/**
  * Model DailyActivity
  * 
  */

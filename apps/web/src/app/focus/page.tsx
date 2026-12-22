@@ -1,9 +1,19 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Coffee, Pause, Play, Plus, Square, Trash2, CheckCircle2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  Coffee,
+  Pause,
+  Play,
+  Plus,
+  Square,
+  Trash2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { computeLiveSessionMetrics, type HydratedSessionSnapshot } from '@10k-soat/api-client';
 import type { FocusMode } from '@10k-soat/contracts';
 import { formatTimerClock } from '@10k-soat/design-tokens';
@@ -25,6 +35,27 @@ const MODES: Array<{ value: FocusMode; label: string; defaultMinutes?: number }>
   { value: 'CUSTOM', label: 'Custom Duration', defaultMinutes: 45 },
 ];
 
+function playFocusChime() {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.18);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.65);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.7);
+  } catch {
+    // Ignore autoplay or Web Audio API unavailability errors
+  }
+}
+
 export default function FocusTimerPage() {
   const queryClient = useQueryClient();
   const { client, hydrated, hasToken } = useApi();
@@ -36,6 +67,8 @@ export default function FocusTimerPage() {
   const [now, setNow] = useState(() => new Date());
   const [actionError, setActionError] = useState('');
   const [addManualOpen, setAddManualOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const chimedSessionRef = useRef<string | null>(null);
 
   // Post-completion journal modal state
   const [completedSessionId, setCompletedSessionId] = useState<string | null>(null);
@@ -47,7 +80,17 @@ export default function FocusTimerPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const skillParam = params.get('skillId');
+    const titleParam = params.get('title');
+    const minutesParam = params.get('minutes');
     if (skillParam) setSelectedSkillId(skillParam);
+    if (titleParam) setSessionNotes(titleParam);
+    if (minutesParam) {
+      const m = Number(minutesParam);
+      if (Number.isFinite(m) && m >= 1 && m <= 960) {
+        setPlannedMinutes(String(Math.round(m)));
+        setMode(m === 25 ? 'POMODORO' : m === 50 ? 'DEEP_WORK' : 'CUSTOM');
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -199,6 +242,29 @@ export default function FocusTimerPage() {
 
   const skills = (skillsQuery.data?.data ?? []).filter((s) => s.status === 'ACTIVE');
 
+  useEffect(() => {
+    const defaultTitle = '10K SOAT — Mastery & Deliberate Practice Tracking';
+    if (active && live) {
+      const prefix = active.status === 'PAUSED' ? 'Paused' : 'Focus';
+      document.title = `${formatTimerClock(displayClockSeconds)} • ${prefix} — 10K SOAT`;
+      if (
+        soundEnabled &&
+        activePlanned !== null &&
+        live.focusedSeconds >= activePlanned &&
+        active.status === 'ACTIVE' &&
+        chimedSessionRef.current !== active.id
+      ) {
+        chimedSessionRef.current = active.id;
+        playFocusChime();
+      }
+    } else {
+      document.title = defaultTitle;
+    }
+    return () => {
+      document.title = defaultTitle;
+    };
+  }, [active, live, displayClockSeconds, soundEnabled, activePlanned]);
+
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl space-y-6">
@@ -210,10 +276,26 @@ export default function FocusTimerPage() {
               separately.
             </p>
           </div>
-          <Button variant="secondary" onClick={() => setAddManualOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Add Manual Session
-          </Button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((v) => !v)}
+              aria-label={soundEnabled ? 'Mute timer chime' : 'Enable timer chime'}
+              title={soundEnabled ? 'Completion chime enabled' : 'Completion chime muted'}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[12px] font-medium cursor-pointer transition-colors ${
+                soundEnabled
+                  ? 'border-[#C8E6CE] bg-[#EAF5ED] text-[#2D6A43]'
+                  : 'border-[#E5E8EB] bg-white text-[#57606A]'
+              }`}
+            >
+              {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+              {soundEnabled ? 'Chime On' : 'Muted'}
+            </button>
+            <Button variant="secondary" onClick={() => setAddManualOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Add Manual Session
+            </Button>
+          </div>
         </div>
 
         <Card className="p-6 md:p-8">

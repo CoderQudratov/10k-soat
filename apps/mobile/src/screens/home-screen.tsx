@@ -3,7 +3,9 @@ import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Haptics from 'expo-haptics';
+import type { PracticeTaskResponse } from '@10k-soat/api-client';
 import {
   formatDuration,
   formatHeaderDate,
@@ -22,8 +24,9 @@ import { ActivityHeatmap } from '@/components/activity-heatmap';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 
 export function HomeScreen() {
+  const queryClient = useQueryClient();
   const router = useRouter();
-  const { hasToken, isOnline, pendingCount, syncState, syncNow } = useMobileAuth();
+  const { hasToken, isOnline, pendingCount, syncState, syncNow, submitOffline } = useMobileAuth();
 
   const meQuery = useQuery({
     queryKey: ['me'],
@@ -66,6 +69,37 @@ export function HomeScreen() {
     queryKey: ['active-session'],
     queryFn: () => mobileApiClient.getActiveSession(),
     enabled: hasToken,
+  });
+
+  const todayTasksQuery = useQuery({
+    queryKey: ['tasks', 'today', todayIso],
+    queryFn: () =>
+      mobileApiClient.listTasks({ plannedDate: todayIso, includeCompleted: false, limit: 5 }),
+    enabled: hasToken && Boolean(meQuery.data),
+  });
+
+  const completeTaskMutation = useMutation({
+    networkMode: 'always',
+    mutationFn: (task: PracticeTaskResponse) =>
+      submitOffline(
+        {
+          clientMutationId: `mob-home-task-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          operation: 'TASK_UPDATE',
+          entityId: task.id,
+          expectedVersion: task.version,
+          clientTimestamp: new Date().toISOString(),
+          payload: { status: 'DONE' },
+        },
+        () => mobileApiClient.updateTask(task.id, { status: 'DONE' }),
+      ),
+    onSuccess: async (res) => {
+      if (process.env.EXPO_OS === 'ios') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      }
+      if (res.status !== 'queued') {
+        await queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      }
+    },
   });
 
   if (!hasToken) {
@@ -307,6 +341,68 @@ export function HomeScreen() {
             </View>
           </>
         )}
+
+        {/* Today's Plan Card */}
+        <Card style={{ gap: spacing.sm }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <ThemedText variant="headline">Today&apos;s Plan</ThemedText>
+            <Link href="/planner" asChild>
+              <Pressable>
+                <ThemedText variant="caption" style={{ color: colors.green700, fontWeight: '600' }}>
+                  Plan →
+                </ThemedText>
+              </Pressable>
+            </Link>
+          </View>
+          {(todayTasksQuery.data?.data ?? []).length === 0 ? (
+            <ThemedText variant="subhead">
+              No tasks scheduled for today. Tap Plan to organize your work.
+            </ThemedText>
+          ) : (
+            (todayTasksQuery.data?.data ?? []).map((task) => (
+              <View
+                key={task.id}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing.sm,
+                  paddingVertical: 4,
+                }}
+              >
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: false }}
+                  onPress={() => completeTaskMutation.mutate(task)}
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: 10,
+                    borderWidth: 1.5,
+                    borderColor: colors.borderDefault,
+                    backgroundColor: colors.bgSurface,
+                  }}
+                />
+                <ThemedText variant="bodyMedium" style={{ flex: 1 }}>
+                  {task.title}
+                </ThemedText>
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/(tabs)/focus',
+                      params: {
+                        ...(task.userSkillId ? { skillId: task.userSkillId } : {}),
+                        title: task.title,
+                        ...(task.estimatedMinutes ? { minutes: String(task.estimatedMinutes) } : {}),
+                      },
+                    })
+                  }
+                >
+                  <Ionicons name="play-circle-outline" size={22} color={colors.green500} />
+                </Pressable>
+              </View>
+            ))
+          )}
+        </Card>
 
         {/* My Skills Card */}
         <Card style={{ gap: spacing.md }}>

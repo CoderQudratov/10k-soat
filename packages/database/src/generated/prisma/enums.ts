@@ -171,13 +171,36 @@ export const NotificationStatus = {
 export type NotificationStatus = (typeof NotificationStatus)[keyof typeof NotificationStatus]
 
 
+export const TaskStatus = {
+  TODO: 'TODO',
+  IN_PROGRESS: 'IN_PROGRESS',
+  DONE: 'DONE',
+  ARCHIVED: 'ARCHIVED'
+} as const
+
+export type TaskStatus = (typeof TaskStatus)[keyof typeof TaskStatus]
+
+
+export const TaskPriority = {
+  LOW: 'LOW',
+  MEDIUM: 'MEDIUM',
+  HIGH: 'HIGH',
+  URGENT: 'URGENT'
+} as const
+
+export type TaskPriority = (typeof TaskPriority)[keyof typeof TaskPriority]
+
+
 export const SyncOperation = {
   MANUAL_SESSION_CREATE: 'MANUAL_SESSION_CREATE',
   JOURNAL_CREATE: 'JOURNAL_CREATE',
   JOURNAL_UPDATE: 'JOURNAL_UPDATE',
   JOURNAL_DELETE: 'JOURNAL_DELETE',
   USER_SKILL_UPDATE: 'USER_SKILL_UPDATE',
-  SETTINGS_UPDATE: 'SETTINGS_UPDATE'
+  SETTINGS_UPDATE: 'SETTINGS_UPDATE',
+  TASK_CREATE: 'TASK_CREATE',
+  TASK_UPDATE: 'TASK_UPDATE',
+  TASK_DELETE: 'TASK_DELETE'
 } as const
 
 export type SyncOperation = (typeof SyncOperation)[keyof typeof SyncOperation]

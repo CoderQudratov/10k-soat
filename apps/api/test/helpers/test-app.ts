@@ -53,6 +53,7 @@ export async function createTestApp(options?: {
         "daily_skill_activities",
         "daily_activities",
         "practice_journals",
+        "practice_tasks",
         "focus_session_events",
         "focus_sessions",
         "mastery_goals",
