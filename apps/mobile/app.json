@@ -19,7 +19,8 @@
             "buildArchs": ["arm64-v8a", "armeabi-v7a"],
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "useLegacyPackaging": true
+            "useLegacyPackaging": true,
+            "extraProguardRules": "-dontwarn expo.modules.kotlin.types.AnyTypeProvider\n-dontwarn expo.modules.kotlin.types.LazyKType\n-dontwarn expo.modules.webview.**"
           }
         }
       ]
