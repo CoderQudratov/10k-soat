@@ -3,6 +3,10 @@ import { Tabs } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors } from '@/theme';
 
+function iconColor(color: unknown): string {
+  return typeof color === 'string' ? color : colors.textMuted;
+}
+
 export default function TabsLayout() {
   return (
     <Tabs
@@ -23,17 +27,25 @@ export default function TabsLayout() {
         options={{
           title: 'Home',
           headerShown: false,
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={typeof color === 'string' ? color : colors.textMuted} />
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'home' : 'home-outline'}
+              size={22}
+              color={iconColor(color)}
+            />
           ),
         }}
       />
       <Tabs.Screen
-        name="skills"
+        name="tasks"
         options={{
-          title: 'Skills',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="layers-outline" size={size} color={typeof color === 'string' ? color : colors.textMuted} />
+          title: 'Tasks',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'checkbox' : 'checkbox-outline'}
+              size={22}
+              color={iconColor(color)}
+            />
           ),
         }}
       />
@@ -41,8 +53,25 @@ export default function TabsLayout() {
         name="focus"
         options={{
           title: 'Focus',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="timer-outline" size={size} color={typeof color === 'string' ? color : colors.textMuted} />
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'timer' : 'timer-outline'}
+              size={22}
+              color={iconColor(color)}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="skills"
+        options={{
+          title: 'Skills',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'layers' : 'layers-outline'}
+              size={22}
+              color={iconColor(color)}
+            />
           ),
         }}
       />
@@ -50,8 +79,12 @@ export default function TabsLayout() {
         name="analytics"
         options={{
           title: 'Analytics',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="bar-chart-outline" size={size} color={typeof color === 'string' ? color : colors.textMuted} />
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'stats-chart' : 'stats-chart-outline'}
+              size={22}
+              color={iconColor(color)}
+            />
           ),
         }}
       />
@@ -59,8 +92,12 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person-outline" size={size} color={typeof color === 'string' ? color : colors.textMuted} />
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'person' : 'person-outline'}
+              size={22}
+              color={iconColor(color)}
+            />
           ),
         }}
       />

@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Database, HardDrive, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
+import { Database, Globe, HardDrive, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
+import { computeValorRank } from '@10k-soat/domain';
 import {
   createOfflineQueryFn,
   formatBytes,
@@ -8,6 +9,7 @@ import {
 } from '../lib/desktop-runtime.js';
 import { useDesktopApp } from '../providers/desktop-providers.js';
 import { Badge, Button, Card, CardHeader, Input, LoadingState } from '../components/ui/index.js';
+import { ValorCrest } from '../components/ui/valor-crest.js';
 
 export function ProfilePage() {
   const {
@@ -37,6 +39,31 @@ export function ProfilePage() {
     enabled: hasToken,
     queryFn: createOfflineQueryFn('devices', 'default', () => client.listDevices()),
   });
+
+  const overviewQuery = useQuery({
+    queryKey: ['analytics', 'overview'],
+    enabled: hasToken,
+    queryFn: createOfflineQueryFn('overview', 'default', () => client.getAnalyticsOverview()),
+  });
+
+  const achievementsQuery = useQuery({
+    queryKey: ['achievements', 'list'],
+    enabled: hasToken,
+    queryFn: createOfflineQueryFn('achievements', 'list', () => client.listAchievements()),
+  });
+
+  const totalHours = overviewQuery.data?.data?.totalFocusedHours ?? 0;
+  const currentStreak = overviewQuery.data?.data?.streak.currentStreak ?? 0;
+  const unlockedCount = (achievementsQuery.data?.data ?? []).filter((a) => a.unlocked).length;
+  const rank = useMemo(
+    () =>
+      computeValorRank({
+        totalFocusedHours: totalHours,
+        currentStreak,
+        unlockedAchievements: unlockedCount,
+      }),
+    [totalHours, currentStreak, unlockedCount],
+  );
 
   const pendingQueueQuery = useQuery({
     queryKey: ['sqlite', 'queue', pendingCount],
@@ -83,6 +110,40 @@ export function ProfilePage() {
           Manage your account, connected devices, and local offline SQLite database.
         </p>
       </div>
+
+      {/* Valor Rank Identity Card */}
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <ValorCrest crest={rank.crest} size={56} unlocked />
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-[18px] font-bold text-[#161B22]">
+                  {user?.profile?.displayName ?? 'Your Profile'}
+                </h2>
+                <Badge variant="green">
+                  Rank {rank.tier} · {rank.title}
+                </Badge>
+              </div>
+              <p className="mt-0.5 text-[12px] text-[#57606A]">{user?.email ?? ''}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-5 text-right tabular-nums">
+            <div>
+              <p className="text-[11px] text-[#8B949E]">Focused</p>
+              <p className="text-[15px] font-bold text-[#161B22]">{totalHours.toFixed(1)}h</p>
+            </div>
+            <div>
+              <p className="text-[11px] text-[#8B949E]">Streak</p>
+              <p className="text-[15px] font-bold text-[#161B22]">{currentStreak}d</p>
+            </div>
+            <div>
+              <p className="text-[11px] text-[#8B949E]">Crests</p>
+              <p className="text-[15px] font-bold text-[#2D6A43]">{unlockedCount}</p>
+            </div>
+          </div>
+        </div>
+      </Card>
 
       {/* Local SQLite Inspector */}
       <Card>
@@ -301,12 +362,26 @@ export function SettingsPage() {
               onChange={(e) => setDeepWork(e.target.value)}
             />
           </div>
-          <Input
-            label="IANA Timezone"
-            value={timezone}
-            onChange={(e) => setTimezone(e.target.value)}
-            placeholder="Asia/Tashkent"
-          />
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[12px] font-medium text-[#161B22]">IANA Timezone</label>
+              <button
+                type="button"
+                onClick={() =>
+                  setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
+                }
+                className="inline-flex items-center gap-1 rounded-full border border-[#C8E6CE] bg-[#EAF5ED] px-2.5 py-0.5 text-[11px] font-medium text-[#2D6A43] hover:bg-[#DCF0E2] cursor-pointer"
+              >
+                <Globe className="h-3 w-3" />
+                Use System Timezone
+              </button>
+            </div>
+            <Input
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+              placeholder="Asia/Tashkent"
+            />
+          </div>
           <div className="flex items-center gap-3">
             <Button type="submit" loading={savePrefsMutation.isPending}>
               Save Preferences
@@ -324,7 +399,7 @@ export function SettingsPage() {
             {platformLabel} ({appInfo?.arch ?? 'x64'})
           </span>
           <span>App Version</span>
-          <span className="font-medium text-[#161B22]">{appInfo?.appVersion ?? '1.0.1'}</span>
+          <span className="font-medium text-[#161B22]">{appInfo?.appVersion ?? '1.1.0'}</span>
           <span>Electron</span>
           <span className="font-medium text-[#161B22]">{appInfo?.electronVersion ?? '—'}</span>
           <span>Sync Status</span>

@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
@@ -20,6 +19,8 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  GENERAL_FOCUS_SKILL_ID,
+  GENERAL_FOCUS_SKILL_NAME,
   computeLiveSessionMetrics,
   type HydratedSessionSnapshot,
   type LocalFocusSession,
@@ -45,10 +46,10 @@ type ModePreset = {
 };
 
 const MODE_PRESETS: ModePreset[] = [
-  { id: 'pomodoro', mode: 'POMODORO', label: 'Pomodoro (25m)', shortLabel: 'Pomodoro', defaultMinutes: 25 },
-  { id: 'deep-work', mode: 'DEEP_WORK', label: 'Deep Work (50m)', shortLabel: 'Deep Work', defaultMinutes: 50 },
-  { id: 'two-minute', mode: 'CUSTOM', label: '2-Min Spark', shortLabel: '2-Min Spark', defaultMinutes: 2 },
-  { id: 'flowtime', mode: 'FLOWTIME', label: 'Flowtime', shortLabel: 'Flowtime' },
+  { id: 'two-minute', mode: 'CUSTOM', label: '2-Min Spark', shortLabel: '2m', defaultMinutes: 2 },
+  { id: 'pomodoro', mode: 'POMODORO', label: 'Pomodoro (25m)', shortLabel: '25m', defaultMinutes: 25 },
+  { id: 'deep-work', mode: 'DEEP_WORK', label: 'Deep Work (50m)', shortLabel: '50m', defaultMinutes: 50 },
+  { id: 'flowtime', mode: 'FLOWTIME', label: 'Flowtime', shortLabel: 'Flow' },
   { id: 'stopwatch', mode: 'STOPWATCH', label: 'Stopwatch', shortLabel: 'Stopwatch' },
   { id: 'custom', mode: 'CUSTOM', label: 'Custom', shortLabel: 'Custom', defaultMinutes: 45 },
 ];
@@ -81,7 +82,7 @@ export default function FocusTimerPage() {
   const { client, timer, hydrated, hasToken } = useApi();
 
   const [presetId, setPresetId] = useState<string>('pomodoro');
-  const [selectedSkillId, setSelectedSkillId] = useState('');
+  const [selectedSkillId, setSelectedSkillId] = useState(GENERAL_FOCUS_SKILL_ID);
   const [plannedMinutes, setPlannedMinutes] = useState('25');
   const [sessionNotes, setSessionNotes] = useState('');
   const [now, setNow] = useState(() => new Date());
@@ -168,7 +169,8 @@ export default function FocusTimerPage() {
   }, [activeQuery.isSuccess, activeQuery.data, timer]);
 
   useEffect(() => {
-    if (!selectedSkillId && skillsQuery.data?.data?.[0]?.id) {
+    if (selectedSkillId === GENERAL_FOCUS_SKILL_ID && skillsQuery.data?.data?.[0]?.id) {
+      // Keep General Focus only if user hasn't picked a skill; auto-selecting first active skill is convenient
       setSelectedSkillId(skillsQuery.data.data[0].id);
     }
   }, [selectedSkillId, skillsQuery.data]);
@@ -249,14 +251,10 @@ export default function FocusTimerPage() {
     ]);
   };
 
-  // Instant 0ms local start; syncs to backend asynchronously in background.
+  // Instant 0ms local start — never blocks even if no skill exists yet!
   const handleStart = (opts?: { twoMinute?: boolean }) => {
     setActionError('');
     const skill = skills.find((s) => s.id === selectedSkillId);
-    if (!skill) {
-      setActionError('Please select a skill first.');
-      return;
-    }
     const isTwoMin = Boolean(opts?.twoMinute) || presetId === 'two-minute';
     const modeToUse: FocusMode = isTwoMin ? 'CUSTOM' : currentPreset.mode;
     const plannedSec = isTwoMin
@@ -266,9 +264,9 @@ export default function FocusTimerPage() {
         : Math.max(1, Math.min(960, Number(plannedMinutes) || 25)) * 60;
 
     void timer.start({
-      userSkillId: skill.id,
-      skillName: skill.displayName,
-      skillColorHex: skill.colorHex,
+      userSkillId: skill?.id ?? GENERAL_FOCUS_SKILL_ID,
+      skillName: skill?.displayName ?? GENERAL_FOCUS_SKILL_NAME,
+      skillColorHex: skill?.colorHex ?? '#4F9A66',
       mode: modeToUse,
       plannedDurationSeconds: plannedSec,
       notes: sessionNotes.trim() || (isTwoMin ? '2-Minute Rule starter' : null),
@@ -452,7 +450,7 @@ export default function FocusTimerPage() {
                   {formatTimerClock(displayClockSeconds)}
                 </span>
                 <span className="mt-2 text-[12px] text-[#57606A]">
-                  {skills.find((s) => s.id === selectedSkillId)?.displayName ?? 'Choose a skill'}
+                  {skills.find((s) => s.id === selectedSkillId)?.displayName ?? GENERAL_FOCUS_SKILL_NAME}
                 </span>
               </CircularProgress>
 
@@ -463,7 +461,7 @@ export default function FocusTimerPage() {
                   value={selectedSkillId}
                   onChange={(e) => setSelectedSkillId(e.target.value)}
                 >
-                  <option value="">Select skill...</option>
+                  <option value={GENERAL_FOCUS_SKILL_ID}>{GENERAL_FOCUS_SKILL_NAME}</option>
                   {skills.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.displayName}
@@ -503,16 +501,6 @@ export default function FocusTimerPage() {
                 />
               </div>
 
-              {skills.length === 0 ? (
-                <p className="text-[13px] text-[#57606A]">
-                  Add an active skill in{' '}
-                  <Link href="/skills" className="font-medium text-[#4F9A66] hover:underline">
-                    My Skills
-                  </Link>{' '}
-                  to start a session.
-                </p>
-              ) : null}
-
               {actionError ? (
                 <p className="text-[12px] text-[#DC2626]" role="alert">
                   {actionError}
@@ -523,7 +511,6 @@ export default function FocusTimerPage() {
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <Button
                   size="lg"
-                  disabled={!selectedSkillId}
                   onClick={() => handleStart()}
                   className="px-9 rounded-full shadow-[0_6px_20px_rgba(79,154,102,0.28)]"
                 >
@@ -535,23 +522,13 @@ export default function FocusTimerPage() {
                   <Button
                     size="lg"
                     variant="secondary"
-                    disabled={!selectedSkillId}
                     onClick={() => handleStart({ twoMinute: true })}
                     className="rounded-full border-[#C8E6CE] bg-[#EAF5ED] text-[#2D6A43] hover:bg-[#DCF0E2]"
                   >
                     <Zap className="h-4 w-4" />
-                    2-Min Spark
+                    2m Start
                   </Button>
                 ) : null}
-              </div>
-
-              {/* Compact Atomic Habits Hint */}
-              <div className="w-full max-w-lg rounded-2xl border border-[#EEF1F4] bg-[#F7F8FA] px-4 py-3 text-left">
-                <p className="text-[12px] text-[#57606A]">
-                  <strong className="font-semibold text-[#161B22]">Two-Minute Rule:</strong> scale
-                  any task down to a 2-minute start. Once momentum kicks in, keep flowing past
-                  02:00 seamlessly.
-                </p>
               </div>
             </div>
           ) : (
@@ -585,7 +562,7 @@ export default function FocusTimerPage() {
                 </div>
               ) : null}
 
-              {/* Smooth 248px Progress Ring */}
+              {/* Smooth 248px Progress Ring — Calm, Distraction-Free */}
               <CircularProgress
                 percent={ringPercent}
                 size={248}
@@ -602,35 +579,18 @@ export default function FocusTimerPage() {
                         ? 'Flowing'
                         : 'Focusing'}
                 </span>
-                <span className="mt-1.5 text-[48px] font-bold leading-none tracking-tight text-[#161B22] tabular-nums">
+                <span className="mt-2 text-[50px] font-bold leading-none tracking-tight text-[#161B22] tabular-nums">
                   {formatTimerClock(displayClockSeconds)}
-                </span>
-                <span className="mt-2 text-[12px] text-[#57606A] tabular-nums">
-                  Elapsed {formatTimerClock(live?.focusedSeconds ?? 0)}
                 </span>
               </CircularProgress>
 
-              {/* Soft Stats Tiles */}
-              <div className="grid w-full max-w-md grid-cols-3 gap-2.5">
-                <div className="rounded-2xl border border-[#EEF1F4] bg-[#F7F8FA] py-3 px-2">
-                  <p className="text-[11px] font-medium text-[#8B949E]">Focused</p>
-                  <p className="mt-0.5 text-[15px] font-semibold text-[#2D6A43] tabular-nums">
-                    {formatTimerClock(live?.focusedSeconds ?? 0)}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-[#EEF1F4] bg-[#F7F8FA] py-3 px-2">
-                  <p className="text-[11px] font-medium text-[#8B949E]">Paused</p>
-                  <p className="mt-0.5 text-[15px] font-semibold text-[#161B22] tabular-nums">
-                    {formatTimerClock(live?.pausedSeconds ?? 0)}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-[#EEF1F4] bg-[#F7F8FA] py-3 px-2">
-                  <p className="text-[11px] font-medium text-[#8B949E]">Break</p>
-                  <p className="mt-0.5 text-[15px] font-semibold text-[#161B22] tabular-nums">
-                    {formatTimerClock(live?.breakSeconds ?? 0)}
-                  </p>
-                </div>
-              </div>
+              {live && (live.pausedSeconds > 0 || live.breakSeconds > 0) ? (
+                <p className="text-[12px] text-[#8B949E] tabular-nums">
+                  {live.pausedSeconds > 0 ? `Paused ${formatTimerClock(live.pausedSeconds)}` : ''}
+                  {live.pausedSeconds > 0 && live.breakSeconds > 0 ? ' · ' : ''}
+                  {live.breakSeconds > 0 ? `Break ${formatTimerClock(live.breakSeconds)}` : ''}
+                </p>
+              ) : null}
 
               {actionError ? (
                 <p className="text-[12px] text-[#DC2626]" role="alert">

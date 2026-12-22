@@ -1,5 +1,6 @@
 import type { SyncMutationItem, SyncMutationReceipt } from '@10k-soat/contracts';
 import type { TenKSoatClient } from './client.js';
+import { ensureGeneralFocusSkillId, GENERAL_FOCUS_SKILL_ID } from './local-timer.js';
 
 export interface QueuedMutation extends SyncMutationItem {
   attempts: number;
@@ -65,7 +66,22 @@ export class OfflineSyncQueue {
       return { receipts: [], remaining: 0 };
     }
 
-    const batch = queue.slice(0, 50);
+    let batch = queue.slice(0, 50);
+    const hasGeneralSkill = batch.some(
+      (item) => item.payload && item.payload.userSkillId === GENERAL_FOCUS_SKILL_ID,
+    );
+    if (hasGeneralSkill) {
+      const realSkillId = await ensureGeneralFocusSkillId(this.client);
+      batch = batch.map((item) =>
+        item.payload && item.payload.userSkillId === GENERAL_FOCUS_SKILL_ID
+          ? { ...item, payload: { ...item.payload, userSkillId: realSkillId } }
+          : item,
+      );
+      const patchedIds = new Map(batch.map((b) => [b.clientMutationId, b]));
+      const updatedQueue = queue.map((q) => patchedIds.get(q.clientMutationId) ?? q);
+      await this.storage.save(updatedQueue);
+    }
+
     try {
       const response = await this.client.pushSync({
         deviceId,

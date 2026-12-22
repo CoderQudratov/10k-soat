@@ -18,7 +18,12 @@ import {
   Target,
   Zap,
 } from 'lucide-react';
-import type { PracticeTaskResponse } from '@10k-soat/api-client';
+import {
+  applyOptimisticTaskToggle,
+  createOptimisticTask,
+  type PracticeTaskResponse,
+} from '@10k-soat/api-client';
+import type { ApiSuccessResponse } from '@10k-soat/contracts';
 import {
   formatDuration,
   formatHeaderDate,
@@ -27,6 +32,7 @@ import {
   getTimeOfDayGreeting,
   shiftDateKey,
 } from '@10k-soat/design-tokens';
+import { buildWeeklyTaskPlan, parseQuickTaskInput } from '@10k-soat/domain';
 import { useApi } from '@/providers/app-providers';
 import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -81,7 +87,7 @@ export default function DashboardPage() {
         from: shiftDateKey(todayIso, -182),
         to: todayIso,
       }),
-    enabled: hydrated && hasToken && Boolean(meQuery.data),
+    enabled: hydrated && hasToken,
   });
 
   const activeSessionQuery = useQuery({
@@ -90,23 +96,42 @@ export default function DashboardPage() {
     enabled: hydrated && hasToken,
   });
 
-  const todayTasksQuery = useQuery({
-    queryKey: ['tasks', 'today', todayIso],
-    queryFn: () =>
-      client.listTasks({ plannedDate: todayIso, includeCompleted: false, limit: 6 }),
-    enabled: hydrated && hasToken && Boolean(meQuery.data),
+  const tasksQuery = useQuery({
+    queryKey: ['tasks'],
+    queryFn: () => client.listTasks({ limit: 150 }),
+    enabled: hydrated && hasToken,
   });
+
+  const updateTasksCache = (updater: (prev: PracticeTaskResponse[]) => PracticeTaskResponse[]) => {
+    queryClient.setQueryData<ApiSuccessResponse<PracticeTaskResponse[]>>(['tasks'], (old) => ({
+      success: true,
+      data: updater(old?.data ?? []),
+      meta: old?.meta,
+    }));
+  };
 
   const quickTaskMutation = useMutation({
     networkMode: 'always',
     mutationFn: () => {
+      const raw = quickTaskTitle.trim();
+      const parsed = parseQuickTaskInput(raw, todayIso);
       const idempotencyKey = crypto.randomUUID();
+      const finalDate = parsed.plannedDate !== undefined ? parsed.plannedDate : todayIso;
+      const optimistic = createOptimisticTask({
+        id: `local-${idempotencyKey}`,
+        title: parsed.title,
+        priority: parsed.priority ?? 'MEDIUM',
+        plannedDate: finalDate,
+        estimatedMinutes: parsed.estimatedMinutes ?? 25,
+      });
+      updateTasksCache((prev) => [optimistic, ...prev]);
+      setQuickTaskTitle('');
       const payload = {
-        title: quickTaskTitle.trim(),
-        priority: 'MEDIUM' as const,
+        title: parsed.title,
+        priority: parsed.priority ?? 'MEDIUM',
         status: 'TODO' as const,
-        plannedDate: todayIso,
-        estimatedMinutes: 25,
+        plannedDate: finalDate ?? undefined,
+        estimatedMinutes: parsed.estimatedMinutes ?? 25,
         sortOrder: 0,
         idempotencyKey,
       };
@@ -121,29 +146,32 @@ export default function DashboardPage() {
       );
     },
     onSuccess: async (res) => {
-      setQuickTaskTitle('');
       if (res.status !== 'queued') {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['tasks'] }),
-        ]);
+        await queryClient.invalidateQueries({ queryKey: ['tasks'] });
       }
     },
   });
 
   const toggleTaskMutation = useMutation({
     networkMode: 'always',
-    mutationFn: (task: PracticeTaskResponse) =>
-      submitOffline(
+    mutationFn: (task: PracticeTaskResponse) => {
+      const nextStatus = task.status === 'DONE' ? 'TODO' : 'DONE';
+      updateTasksCache((prev) => applyOptimisticTaskToggle(prev, task.id, nextStatus));
+      if (task.id.startsWith('local-')) {
+        return Promise.resolve({ status: 'queued' as const, clientMutationId: task.id });
+      }
+      return submitOffline(
         {
           clientMutationId: crypto.randomUUID(),
           operation: 'TASK_UPDATE',
           entityId: task.id,
           expectedVersion: task.version,
           clientTimestamp: new Date().toISOString(),
-          payload: { status: 'DONE' },
+          payload: { status: nextStatus },
         },
-        () => client.updateTask(task.id, { status: 'DONE' }),
-      ),
+        () => client.updateTask(task.id, { status: nextStatus }),
+      );
+    },
     onSuccess: async (res) => {
       if (res.status !== 'queued') {
         await queryClient.invalidateQueries({ queryKey: ['tasks'] });
@@ -151,7 +179,8 @@ export default function DashboardPage() {
     },
   });
 
-  const todayTasks = todayTasksQuery.data?.data ?? [];
+  const weeklyPlan = buildWeeklyTaskPlan(tasksQuery.data?.data ?? [], todayIso);
+  const todayTasks = [...weeklyPlan.overdue, ...weeklyPlan.today].slice(0, 6);
 
   const todayHeatmapEntry = (heatmapQuery.data?.data?.days ?? []).find((d) => d.date === todayIso);
   const todayFocusedSeconds = todayHeatmapEntry?.focusedSeconds ?? 0;
@@ -215,14 +244,14 @@ export default function DashboardPage() {
         ) : null}
 
         {/* 4 KPI Cards */}
-        {overviewQuery.isLoading ? (
+        {overviewQuery.isLoading && !overviewQuery.data ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <SkeletonCard />
             <SkeletonCard />
             <SkeletonCard />
             <SkeletonCard />
           </div>
-        ) : overviewQuery.isError ? (
+        ) : overviewQuery.isError && !overviewQuery.data ? (
           <ErrorState
             message="Could not load dashboard metrics."
             onRetry={() => overviewQuery.refetch()}
@@ -320,7 +349,7 @@ export default function DashboardPage() {
             <input
               value={quickTaskTitle}
               onChange={(e) => setQuickTaskTitle(e.target.value)}
-              placeholder="Quick-add a task for today…"
+              placeholder="Add a task (e.g. Ship auth !p1 45m @today)…"
               aria-label="Quick-add task for today"
               className="h-9 flex-1 rounded-lg border border-[#E5E8EB] bg-[#F7F8FA] px-3 text-[13px] text-[#161B22] placeholder:text-[#8B949E] focus:border-[#4F9A66] focus:bg-white focus:outline-none"
             />
@@ -330,7 +359,7 @@ export default function DashboardPage() {
             </Button>
           </form>
           <div className="mt-3">
-            {todayTasksQuery.isLoading ? (
+            {tasksQuery.isLoading && !tasksQuery.data ? (
               <SkeletonRows count={2} />
             ) : todayTasks.length === 0 ? (
               <p className="py-2 text-[12px] text-[#57606A]">
@@ -390,7 +419,7 @@ export default function DashboardPage() {
               }
             />
             <div className="mt-4">
-              {heatmapQuery.isLoading ? (
+              {heatmapQuery.isLoading && !heatmapQuery.data ? (
                 <SkeletonRows count={3} />
               ) : (
                 <ActivityHeatmap
@@ -503,7 +532,7 @@ export default function DashboardPage() {
               }
             />
             <div className="mt-4">
-              {skillsQuery.isLoading ? (
+              {skillsQuery.isLoading && skills.length === 0 ? (
                 <SkeletonRows count={3} />
               ) : skills.length === 0 ? (
                 <EmptyState
@@ -565,7 +594,7 @@ export default function DashboardPage() {
               }
             />
             <div className="mt-4">
-              {sessionsQuery.isLoading ? (
+              {sessionsQuery.isLoading && recentSessions.length === 0 ? (
                 <SkeletonRows count={3} />
               ) : recentSessions.length === 0 ? (
                 <EmptyState

@@ -53,9 +53,9 @@ function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        networkMode: 'always',
-        staleTime: 30_000,
-        gcTime: 1000 * 60 * 60,
+        networkMode: 'offlineFirst',
+        staleTime: 5 * 60_000,
+        gcTime: 24 * 60 * 60_000,
         refetchOnWindowFocus: false,
         retry: (failureCount, err) => {
           if (isNetworkError(err)) return false;
@@ -162,7 +162,7 @@ export function DesktopProviders({ children }: { children: React.ReactNode }) {
         deviceIdentifier: deviceId,
         platform: 'WEB',
         name: `10K SOAT Desktop (${label})`,
-        appVersion: appInfo?.appVersion ?? '1.0.0',
+        appVersion: appInfo?.appVersion ?? '1.1.0',
       });
     } catch {
       // Best-effort registration; retries on next sync/launch
@@ -193,6 +193,36 @@ export function DesktopProviders({ children }: { children: React.ReactNode }) {
       if (!active) return;
       setTimerSession(hydrated);
       setHasToken(Boolean(tokens?.accessToken));
+
+      // Pre-hydrate cached SQLite snapshots into React Query for 0ms instant open
+      if (tokens?.accessToken) {
+        const seedEntries: Array<{ key: readonly unknown[]; entity: string; id: string }> = [
+          { key: ['me'], entity: 'me', id: 'default' },
+          { key: ['skills', 'active'], entity: 'skills', id: 'active' },
+          { key: ['analytics', 'overview'], entity: 'overview', id: 'default' },
+          { key: ['analytics', 'trends', 14], entity: 'trends', id: '14d' },
+          { key: ['tasks', 'all'], entity: 'tasks', id: 'all' },
+          { key: ['achievements', 'list'], entity: 'achievements', id: 'list' },
+          { key: ['goals', 'list'], entity: 'goals', id: 'list' },
+          { key: ['settings'], entity: 'settings', id: 'default' },
+          { key: ['sessions', 'recent'], entity: 'sessions', id: 'recent' },
+        ];
+        await Promise.all(
+          seedEntries.map(async (item) => {
+            try {
+              const cached = await bridge.cacheGet<unknown>(item.entity, item.id);
+              if (cached && active) {
+                const ts = Date.parse(cached.updatedAt);
+                queryClient.setQueryData(item.key, cached.data, {
+                  updatedAt: Number.isFinite(ts) ? ts : Date.now(),
+                });
+              }
+            } catch {
+              // Ignore missing or unreadable cache row
+            }
+          }),
+        );
+      }
 
       await Promise.all([refreshPendingCount(), refreshDbStats()]);
       if (active) setReady(true);

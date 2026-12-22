@@ -13,12 +13,19 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  applyOptimisticTaskToggle,
+  createOptimisticTask,
+  isNetworkError,
+  type PracticeTaskResponse,
+} from '@10k-soat/api-client';
+import {
   formatDuration,
   formatLocalDateKey,
   shiftDateKey,
 } from '@10k-soat/design-tokens';
+import { buildWeeklyTaskPlan, parseQuickTaskInput } from '@10k-soat/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createOfflineQueryFn } from '../lib/desktop-runtime.js';
+import { createOfflineQueryFn, generateUuid, getDesktopBridge } from '../lib/desktop-runtime.js';
 import { Link, useRouter } from '../lib/router.js';
 import { useDesktopApp } from '../providers/desktop-providers.js';
 import {
@@ -34,12 +41,13 @@ import { AddSessionModal } from '../components/features/add-session-modal.js';
 import { CreateSkillModal } from '../components/features/create-skill-modal.js';
 
 export function DashboardPage() {
-  const { client, hasToken } = useDesktopApp();
+  const { client, queue, hasToken, refreshPendingCount, refreshDbStats } = useDesktopApp();
   const { navigate } = useRouter();
   const queryClient = useQueryClient();
 
   const [createSkillOpen, setCreateSkillOpen] = useState(false);
   const [addSessionOpen, setAddSessionOpen] = useState(false);
+  const [quickTaskTitle, setQuickTaskTitle] = useState('');
 
   const meQuery = useQuery({
     queryKey: ['me'],
@@ -83,9 +91,9 @@ export function DashboardPage() {
   });
 
   const tasksQuery = useQuery({
-    queryKey: ['tasks', 'dashboard'],
+    queryKey: ['tasks', 'all'],
     enabled: hasToken,
-    queryFn: createOfflineQueryFn('tasks', 'dashboard', () => client.listTasks({ limit: 8 })),
+    queryFn: createOfflineQueryFn('tasks', 'all', () => client.listTasks({ limit: 150 })),
   });
 
   const user = meQuery.data?.data;
@@ -93,7 +101,9 @@ export function DashboardPage() {
   const skills = skillsQuery.data?.data ?? [];
   const heatmapDays = heatmapQuery.data?.data.days ?? [];
   const recentSessions = sessionsQuery.data?.data ?? [];
-  const tasks = (tasksQuery.data?.data ?? []).filter((t) => t.status !== 'DONE').slice(0, 4);
+  const allTasks = useMemo(() => tasksQuery.data?.data ?? [], [tasksQuery.data]);
+  const weeklyPlan = useMemo(() => buildWeeklyTaskPlan(allTasks, todayKey), [allTasks, todayKey]);
+  const tasks = [...weeklyPlan.overdue, ...weeklyPlan.today].slice(0, 6);
 
   const todayEntry = heatmapDays.find((d) => d.date === todayKey);
   const todaySeconds = todayEntry?.focusedSeconds ?? 0;
@@ -110,12 +120,89 @@ export function DashboardPage() {
     return <LoadingState label="Loading your 10K SOAT dashboard..." />;
   }
 
-  const toggleTask = async (id: string, currentStatus: string) => {
+  const persistLocalTasks = async (next: PracticeTaskResponse[]) => {
+    const wrapped = { success: true, data: next };
+    queryClient.setQueryData(['tasks', 'all'], wrapped);
+    await getDesktopBridge().cacheSet('tasks', 'all', wrapped);
+  };
+
+  const handleQuickAddTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = quickTaskTitle.trim();
+    if (!raw) return;
+    const parsed = parseQuickTaskInput(raw, todayKey);
+    const idempotencyKey = generateUuid();
+    const finalDate = parsed.plannedDate !== undefined ? parsed.plannedDate : todayKey;
+    const optimistic = createOptimisticTask({
+      id: `local-${idempotencyKey}`,
+      title: parsed.title,
+      priority: parsed.priority ?? 'MEDIUM',
+      plannedDate: finalDate,
+      estimatedMinutes: parsed.estimatedMinutes ?? 25,
+    });
+    setQuickTaskTitle('');
+    await persistLocalTasks([optimistic, ...allTasks]);
+
+    const dto = {
+      title: parsed.title,
+      priority: parsed.priority ?? 'MEDIUM',
+      status: 'TODO' as const,
+      plannedDate: finalDate ?? undefined,
+      estimatedMinutes: parsed.estimatedMinutes ?? 25,
+      sortOrder: 0,
+      idempotencyKey,
+    };
+    const enqueueOffline = async () => {
+      await queue.enqueue({
+        clientMutationId: idempotencyKey,
+        operation: 'TASK_CREATE',
+        clientTimestamp: new Date().toISOString(),
+        payload: dto,
+      });
+      await refreshPendingCount();
+      await refreshDbStats();
+    };
+    if (!navigator.onLine) {
+      await enqueueOffline();
+      return;
+    }
     try {
-      await client.updateTask(id, { status: currentStatus === 'DONE' ? 'TODO' : 'DONE' });
+      await client.createTask(dto);
       await queryClient.invalidateQueries({ queryKey: ['tasks'] });
-    } catch {
-      // ignore offline toggle in quick widget; full offline CRUD in /planner
+    } catch (err) {
+      if (isNetworkError(err)) await enqueueOffline();
+    }
+  };
+
+  const toggleTask = async (task: PracticeTaskResponse) => {
+    const nextStatus: PracticeTaskResponse['status'] =
+      task.status === 'DONE' ? 'TODO' : 'DONE';
+    const nextList = applyOptimisticTaskToggle(allTasks, task.id, nextStatus);
+    await persistLocalTasks(nextList);
+
+    const enqueueOffline = async () => {
+      if (!task.id.startsWith('local-')) {
+        await queue.enqueue({
+          clientMutationId: generateUuid(),
+          operation: 'TASK_UPDATE',
+          entityId: task.id,
+          expectedVersion: task.version,
+          clientTimestamp: new Date().toISOString(),
+          payload: { status: nextStatus },
+        });
+        await refreshPendingCount();
+        await refreshDbStats();
+      }
+    };
+    if (!navigator.onLine || task.id.startsWith('local-')) {
+      await enqueueOffline();
+      return;
+    }
+    try {
+      await client.updateTask(task.id, { status: nextStatus });
+      await queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    } catch (err) {
+      if (isNetworkError(err)) await enqueueOffline();
     }
   };
 
@@ -305,13 +392,29 @@ export function DashboardPage() {
             </Link>
           }
         />
+        <form onSubmit={(e) => void handleQuickAddTask(e)} className="mb-3 flex gap-2">
+          <input
+            value={quickTaskTitle}
+            onChange={(e) => setQuickTaskTitle(e.target.value)}
+            placeholder="Add a task (e.g. Ship auth !p1 45m @today)…"
+            aria-label="Quick-add task for today"
+            className="h-9 flex-1 rounded-lg border border-[#E5E8EB] bg-[#F7F8FA] px-3 text-[13px] text-[#161B22] placeholder:text-[#8B949E] focus:border-[#4F9A66] focus:bg-white focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#4F9A66] px-3 text-[12px] font-semibold text-white hover:bg-[#3D8252] cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add
+          </button>
+        </form>
         {tasks.length === 0 ? (
           <div className="flex items-center justify-between rounded-xl border border-dashed border-[#D0D7DE] bg-[#FAFBFB] px-4 py-4">
             <span className="text-[13px] text-[#57606A]">
-              No active tasks yet. Plan your next deliberate practice block.
+              No active tasks for today. Add one above or open Planner.
             </span>
             <Link href="/planner" className="text-[12px] font-semibold text-[#2D6A43] hover:underline">
-              Add task
+              Open Planner
             </Link>
           </div>
         ) : (
@@ -321,7 +424,7 @@ export function DashboardPage() {
                 <div className="flex items-center gap-3 min-w-0">
                   <button
                     type="button"
-                    onClick={() => void toggleTask(task.id, task.status)}
+                    onClick={() => void toggleTask(task)}
                     className="text-[#8B949E] hover:text-[#4F9A66] cursor-pointer"
                     aria-label="Toggle task"
                   >

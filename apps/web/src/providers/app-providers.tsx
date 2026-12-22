@@ -1,6 +1,6 @@
 'use client';
 
-import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager, type QueryKey } from '@tanstack/react-query';
 import {
   createContext,
   useCallback,
@@ -23,6 +23,73 @@ import {
   syncQueue,
   tokenStorage,
 } from '@/lib/api';
+
+const WEB_CACHE_KEY = 'tenksoat_web_query_cache_v1';
+const PERSIST_ROOT_KEYS = new Set([
+  'me',
+  'skills',
+  'tasks',
+  'analytics-overview',
+  'analytics-trends',
+  'calendar-heatmap',
+  'goals',
+  'achievements',
+  'notifications',
+  'notifications-unread',
+  'sessions',
+  'journals',
+]);
+
+type PersistedSnapshot = Array<{ key: QueryKey; data: unknown; updatedAt: number }>;
+
+function shouldPersistKey(queryKey: QueryKey): boolean {
+  const root = queryKey[0];
+  return typeof root === 'string' && PERSIST_ROOT_KEYS.has(root);
+}
+
+function hydrateWebQueryCache(queryClient: QueryClient): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(WEB_CACHE_KEY);
+    if (!raw) return;
+    const entries = JSON.parse(raw) as PersistedSnapshot;
+    if (!Array.isArray(entries)) return;
+    for (const entry of entries) {
+      if (!entry || !Array.isArray(entry.key) || entry.data === undefined) continue;
+      queryClient.setQueryData(entry.key, entry.data, {
+        updatedAt: typeof entry.updatedAt === 'number' ? entry.updatedAt : Date.now(),
+      });
+    }
+  } catch {
+    // Ignore corrupted cache entries
+  }
+}
+
+function bindWebQueryCachePersistence(queryClient: QueryClient): () => void {
+  if (typeof window === 'undefined') return () => {};
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const flush = () => {
+    try {
+      const snapshot: PersistedSnapshot = [];
+      for (const q of queryClient.getQueryCache().getAll()) {
+        if (q.state.status === 'success' && q.state.data !== undefined && shouldPersistKey(q.queryKey)) {
+          snapshot.push({
+            key: q.queryKey,
+            data: q.state.data,
+            updatedAt: q.state.dataUpdatedAt,
+          });
+        }
+      }
+      window.localStorage.setItem(WEB_CACHE_KEY, JSON.stringify(snapshot));
+    } catch {
+      // Ignore storage quota limits
+    }
+  };
+  return queryClient.getQueryCache().subscribe(() => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(flush, 500);
+  });
+}
 
 export type SyncState = 'idle' | 'syncing' | 'error';
 
@@ -61,17 +128,24 @@ async function resolveWebDeviceId(): Promise<string> {
 }
 
 export function AppProviders({ children }: { children: ReactNode }) {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 30_000,
-            retry: 1,
-          },
+  const [queryClient] = useState(() => {
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: {
+          staleTime: 5 * 60_000,
+          gcTime: 24 * 60 * 60_000,
+          retry: 1,
+          refetchOnWindowFocus: false,
+          networkMode: 'offlineFirst',
         },
-      }),
-  );
+        mutations: {
+          networkMode: 'always',
+        },
+      },
+    });
+    hydrateWebQueryCache(client);
+    return client;
+  });
   const [hydrated, setHydrated] = useState(false);
   const [hasToken, setHasToken] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
@@ -81,8 +155,13 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   const refreshTokenPresence = useCallback(async () => {
     const tokens = await tokenStorage.getTokens();
-    setHasToken(Boolean(tokens?.accessToken));
-  }, []);
+    const present = Boolean(tokens?.accessToken);
+    setHasToken(present);
+    if (!present && typeof window !== 'undefined') {
+      window.localStorage.removeItem(WEB_CACHE_KEY);
+      queryClient.clear();
+    }
+  }, [queryClient]);
 
   const syncNow = useCallback(async () => {
     if (syncingRef.current || !onlineManager.isOnline()) return;
@@ -118,14 +197,19 @@ export function AppProviders({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    const unbind = bindWebQueryCachePersistence(queryClient);
     tokenStorage
       .getTokens()
       .then((t) => setHasToken(Boolean(t?.accessToken)))
       .finally(() => setHydrated(true));
     syncQueue.pendingCount().then(setPendingCount);
     setIsOnline(onlineManager.isOnline());
-    return onlineManager.subscribe((online) => setIsOnline(online));
-  }, []);
+    const unsubOnline = onlineManager.subscribe((online) => setIsOnline(online));
+    return () => {
+      unbind();
+      unsubOnline();
+    };
+  }, [queryClient]);
 
   // Flush offline mutations on sign-in, on reconnect, and when the tab regains focus.
   useEffect(() => {

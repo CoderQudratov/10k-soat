@@ -8,6 +8,11 @@ import {
 } from '@10k-soat/api-client';
 import type { SyncMutationItem } from '@10k-soat/contracts';
 import { mobileApiClient, mobileLocalTimer, mobileSyncQueue, mobileTokenStorage } from './api';
+import {
+  bindMobileQueryCachePersistence,
+  clearPersistedMobileQueryCache,
+  hydrateMobileQueryCache,
+} from './query-persistence';
 import { bindMobileNetworkListener, getOrCreateMobileDeviceIdentifier } from './sync-storage';
 
 export type MobileSyncState = 'idle' | 'syncing' | 'error';
@@ -102,20 +107,25 @@ export function MobileProviders({ children }: { children: React.ReactNode }) {
     await mobileApiClient.logout().catch(() => undefined);
     await mobileLocalTimer.clear();
     await mobileSyncQueue.clear();
+    await clearPersistedMobileQueryCache();
     setPendingCount(0);
     queryClient.clear();
     setHasToken(false);
   }, [queryClient, syncNow]);
 
   useEffect(() => {
-    mobileTokenStorage
-      .getTokens()
-      .then((t) => setHasToken(Boolean(t?.accessToken)))
-      .catch(() => setHasToken(false))
-      .finally(() => setHydrated(true));
-    mobileSyncQueue.pendingCount().then(setPendingCount);
-    return onlineManager.subscribe((online) => setIsOnline(online));
-  }, []);
+    const unsubCache = bindMobileQueryCachePersistence(queryClient);
+    Promise.all([
+      mobileTokenStorage.getTokens().then((t) => setHasToken(Boolean(t?.accessToken))).catch(() => setHasToken(false)),
+      hydrateMobileQueryCache(queryClient),
+      mobileSyncQueue.pendingCount().then(setPendingCount),
+    ]).finally(() => setHydrated(true));
+    const unsubNet = onlineManager.subscribe((online) => setIsOnline(online));
+    return () => {
+      unsubCache();
+      unsubNet();
+    };
+  }, [queryClient]);
 
   // Flush offline mutations on sign-in, on reconnect, and when the app returns to foreground.
   useEffect(() => {

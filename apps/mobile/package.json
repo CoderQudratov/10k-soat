@@ -22,6 +22,7 @@
     "@react-native-community/netinfo": "^12.0.1",
     "@tanstack/react-query": "^5.108.8",
     "expo": "~58.1.5",
+    "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
     "expo-haptics": "~58.0.8",
     "expo-linking": "~58.0.18",

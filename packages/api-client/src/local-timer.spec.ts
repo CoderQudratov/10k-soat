@@ -3,7 +3,11 @@ import type { ActiveSessionResponse } from './types.js';
 import { MemoryTokenStorage, TenKSoatClient } from './client.js';
 import { MemoryQueueStorage, OfflineSyncQueue } from './sync-queue.js';
 import { NetworkError } from './offline.js';
-import { LocalTimerController, MemoryLocalTimerStorage } from './local-timer.js';
+import {
+  GENERAL_FOCUS_SKILL_ID,
+  LocalTimerController,
+  MemoryLocalTimerStorage,
+} from './local-timer.js';
 
 function makeClient(fetchImpl: typeof fetch) {
   return new TenKSoatClient({
@@ -257,5 +261,108 @@ describe('LocalTimerController (local-first 0ms focus engine)', () => {
     expect(adopted?.serverId).toBe('srv-remote');
     expect(adopted?.skillName).toBe('Rust');
     expect(adopted?.syncStatus).toBe('synced');
+  });
+
+  it('starts immediately with General Focus when no skill is selected and auto-creates server skill on sync', async () => {
+    const calls: Array<{ url: string; body?: string }> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({ url, body: typeof init?.body === 'string' ? init.body : undefined });
+      if (url.endsWith('/skills') && (!init?.method || init.method === 'GET')) {
+        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      }
+      if (url.endsWith('/skills') && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({ data: { id: 'srv-general-uuid', customName: 'General Focus' } }),
+          { status: 201 },
+        );
+      }
+      if (url.endsWith('/focus-sessions/start')) {
+        return new Response(
+          JSON.stringify({ data: { id: 'srv-sess-gen', status: 'ACTIVE' } }),
+          { status: 201 },
+        );
+      }
+      return new Response(JSON.stringify({ data: {} }), { status: 200 });
+    });
+
+    const timer = new LocalTimerController(
+      makeClient(fetchMock as unknown as typeof fetch),
+      new MemoryLocalTimerStorage(),
+    );
+
+    const startPromise = timer.start({
+      mode: 'POMODORO',
+      plannedDurationSeconds: 1500,
+      idempotencyKey: 'idem-gen-1',
+    });
+
+    // Synchronous 0ms local start with General Focus!
+    expect(timer.getSnapshot()?.userSkillId).toBe(GENERAL_FOCUS_SKILL_ID);
+    expect(timer.getSnapshot()?.skillName).toBe('General Focus');
+    expect(timer.getSnapshot()?.status).toBe('ACTIVE');
+
+    await startPromise;
+    await timer.whenIdle();
+
+    expect(timer.getSnapshot()?.userSkillId).toBe('srv-general-uuid');
+    expect(timer.getSnapshot()?.serverId).toBe('srv-sess-gen');
+    expect(timer.getSnapshot()?.syncStatus).toBe('synced');
+    const startCall = calls.find((c) => c.url.endsWith('/focus-sessions/start'));
+    expect(startCall?.body).toContain('srv-general-uuid');
+  });
+
+  it('resolves queued general userSkillId before OfflineSyncQueue.flush calls pushSync', async () => {
+    let pushedBody = '';
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/skills') && (!init?.method || init.method === 'GET')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 'existing-general-uuid',
+                customName: 'General Focus',
+                displayName: 'General Focus',
+                status: 'ACTIVE',
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/sync/push')) {
+        pushedBody = typeof init?.body === 'string' ? init.body : '';
+        return new Response(
+          JSON.stringify({
+            data: { receipts: [{ clientMutationId: 'mut-gen-1', status: 'APPLIED' }] },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ data: {} }), { status: 200 });
+    });
+
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const queue = new OfflineSyncQueue(client, new MemoryQueueStorage());
+    await queue.enqueue({
+      clientMutationId: 'mut-gen-1',
+      operation: 'MANUAL_SESSION_CREATE',
+      clientTimestamp: new Date().toISOString(),
+      payload: {
+        userSkillId: GENERAL_FOCUS_SKILL_ID,
+        mode: 'CUSTOM',
+        startedAt: new Date(Date.now() - 120_000).toISOString(),
+        endedAt: new Date().toISOString(),
+        breakSeconds: 0,
+        pausedSeconds: 0,
+        idempotencyKey: 'mut-gen-1',
+      },
+    });
+
+    const res = await queue.flush('dev-1');
+    expect(res.remaining).toBe(0);
+    expect(pushedBody).toContain('existing-general-uuid');
+    expect(pushedBody).not.toContain(`"${GENERAL_FOCUS_SKILL_ID}"`);
   });
 });

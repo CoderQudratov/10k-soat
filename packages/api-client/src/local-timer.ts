@@ -47,9 +47,30 @@ export class MemoryLocalTimerStorage implements LocalTimerStorage {
   }
 }
 
+export const GENERAL_FOCUS_SKILL_ID = 'general';
+export const GENERAL_FOCUS_SKILL_NAME = 'General Focus';
+
+export async function ensureGeneralFocusSkillId(client: TenKSoatClient): Promise<string> {
+  const existingRes = await client.listUserSkills();
+  const list = existingRes.data ?? [];
+  const match = list.find((s) => {
+    const label = (s.customName ?? s.displayName ?? s.skill?.name ?? '').trim().toLowerCase();
+    return label === GENERAL_FOCUS_SKILL_NAME.toLowerCase();
+  });
+  if (match?.id) return match.id;
+
+  const created = await client.createUserSkill({
+    customName: GENERAL_FOCUS_SKILL_NAME,
+    description: 'General focused work & Pomodoro sessions',
+    targetHours: 10000,
+    colorHex: '#4F9A66',
+  });
+  return created.data.id;
+}
+
 export interface StartLocalTimerParams {
-  userSkillId: string;
-  skillName: string;
+  userSkillId?: string;
+  skillName?: string;
   skillColorHex?: string | null;
   mode: FocusMode;
   plannedDurationSeconds?: number | null;
@@ -184,12 +205,16 @@ export class LocalTimerController {
 
   async start(params: StartLocalTimerParams): Promise<LocalFocusSession> {
     const startedAt = params.startedAt ?? new Date().toISOString();
+    const resolvedInputSkillId = params.userSkillId?.trim() || GENERAL_FOCUS_SKILL_ID;
+    const resolvedSkillName =
+      params.skillName?.trim() ||
+      (resolvedInputSkillId === GENERAL_FOCUS_SKILL_ID ? GENERAL_FOCUS_SKILL_NAME : 'Focus');
     const session: LocalFocusSession = {
       serverId: null,
       idempotencyKey: params.idempotencyKey,
-      userSkillId: params.userSkillId,
-      skillName: params.skillName,
-      skillColorHex: params.skillColorHex ?? null,
+      userSkillId: resolvedInputSkillId,
+      skillName: resolvedSkillName,
+      skillColorHex: params.skillColorHex ?? (resolvedInputSkillId === GENERAL_FOCUS_SKILL_ID ? '#4F9A66' : null),
       mode: params.mode,
       status: 'ACTIVE',
       plannedDurationSeconds: params.plannedDurationSeconds ?? null,
@@ -205,8 +230,18 @@ export class LocalTimerController {
     const idemKey = session.idempotencyKey;
     this.enqueueSync(async () => {
       try {
+        let realSkillId = session.userSkillId;
+        if (realSkillId === GENERAL_FOCUS_SKILL_ID) {
+          realSkillId = await ensureGeneralFocusSkillId(this.client);
+          if (this.snapshot && this.snapshot.idempotencyKey === idemKey) {
+            this.emit({
+              ...this.snapshot,
+              userSkillId: realSkillId,
+            });
+          }
+        }
         const res = await this.client.startSession({
-          userSkillId: session.userSkillId,
+          userSkillId: realSkillId,
           mode: session.mode,
           plannedDurationSeconds: session.plannedDurationSeconds ?? undefined,
           idempotencyKey: session.idempotencyKey,
@@ -218,6 +253,7 @@ export class LocalTimerController {
         if (this.snapshot && this.snapshot.idempotencyKey === idemKey) {
           this.emit({
             ...this.snapshot,
+            userSkillId: realSkillId,
             serverId: res.data.id,
             syncStatus: 'synced',
             lastError: null,

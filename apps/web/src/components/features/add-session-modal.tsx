@@ -2,6 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  GENERAL_FOCUS_SKILL_ID,
+  GENERAL_FOCUS_SKILL_NAME,
+  ensureGeneralFocusSkillId,
+} from '@10k-soat/api-client';
 import type { FocusMode } from '@10k-soat/contracts';
 import { useApi } from '@/providers/app-providers';
 import { Button } from '@/components/ui/button';
@@ -52,6 +57,8 @@ export function AddSessionModal({
       setUserSkillId(defaultSkillId);
     } else if (skillsQuery.data?.data?.[0]?.id) {
       setUserSkillId(skillsQuery.data.data[0].id);
+    } else {
+      setUserSkillId(GENERAL_FOCUS_SKILL_ID);
     }
   }, [open, defaultSkillId, skillsQuery.data]);
 
@@ -61,8 +68,16 @@ export function AddSessionModal({
       const start = new Date(startedLocal);
       const end = new Date(endedLocal);
       const idempotencyKey = crypto.randomUUID();
+      let resolvedSkillId = userSkillId || GENERAL_FOCUS_SKILL_ID;
+      if (resolvedSkillId === GENERAL_FOCUS_SKILL_ID && isOnline) {
+        try {
+          resolvedSkillId = await ensureGeneralFocusSkillId(client);
+        } catch {
+          // Keep sentinel for offline sync queue resolution
+        }
+      }
       const payload = {
-        userSkillId,
+        userSkillId: resolvedSkillId,
         mode,
         startedAt: start.toISOString(),
         endedAt: end.toISOString(),
@@ -104,10 +119,6 @@ export function AddSessionModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!userSkillId) {
-      setErrorMsg('Please choose a skill.');
-      return;
-    }
     if (new Date(endedLocal).getTime() <= new Date(startedLocal).getTime()) {
       setErrorMsg('End time must be after start time.');
       return;
@@ -127,9 +138,8 @@ export function AddSessionModal({
           label="Skill"
           value={userSkillId}
           onChange={(e) => setUserSkillId(e.target.value)}
-          required
         >
-          <option value="">Select skill...</option>
+          <option value={GENERAL_FOCUS_SKILL_ID}>{GENERAL_FOCUS_SKILL_NAME}</option>
           {(skillsQuery.data?.data ?? []).map((s) => (
             <option key={s.id} value={s.id}>
               {s.displayName}

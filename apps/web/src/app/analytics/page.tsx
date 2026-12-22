@@ -2,9 +2,9 @@
 
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Flame, Plus, Target, Trash2 } from 'lucide-react';
+import { BarChart3, CalendarDays, Flame, Plus, Target, Trash2 } from 'lucide-react';
 import type { GoalType } from '@10k-soat/contracts';
-import { formatDuration } from '@10k-soat/design-tokens';
+import { formatDuration, formatLocalDateKey, shiftDateKey } from '@10k-soat/design-tokens';
 import { useApi } from '@/providers/app-providers';
 import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -14,6 +14,7 @@ import { Input, Select } from '@/components/ui/input';
 import { LinearProgress } from '@/components/ui/progress';
 import { Modal } from '@/components/ui/modal';
 import { PracticeBarChart } from '@/components/ui/bar-chart';
+import { ActivityHeatmap } from '@/components/ui/heatmap';
 import { EmptyState, ErrorState, SkeletonCard } from '@/components/ui/states';
 
 export default function AnalyticsPage() {
@@ -26,6 +27,25 @@ export default function AnalyticsPage() {
   const [goalType, setGoalType] = useState<GoalType>('WEEKLY');
   const [goalMinutes, setGoalMinutes] = useState('300');
   const [goalSkillId, setGoalSkillId] = useState('');
+
+  const meQuery = useQuery({
+    queryKey: ['me'],
+    queryFn: () => client.getMe(),
+    enabled: hydrated && hasToken,
+  });
+
+  const userTimezone = meQuery.data?.data?.profile?.timezone;
+  const todayIso = formatLocalDateKey(new Date(), userTimezone);
+
+  const heatmapQuery = useQuery({
+    queryKey: ['calendar-heatmap', '6m', todayIso],
+    queryFn: () =>
+      client.getCalendarHeatmap({
+        from: shiftDateKey(todayIso, -182),
+        to: todayIso,
+      }),
+    enabled: hydrated && hasToken,
+  });
 
   const overviewQuery = useQuery({
     queryKey: ['analytics-overview'],
@@ -121,13 +141,13 @@ export default function AnalyticsPage() {
           </div>
         </div>
 
-        {overviewQuery.isLoading ? (
+        {overviewQuery.isLoading && !overviewQuery.data ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <SkeletonCard />
             <SkeletonCard />
             <SkeletonCard />
           </div>
-        ) : overviewQuery.isError ? (
+        ) : overviewQuery.isError && !overviewQuery.data ? (
           <ErrorState message="Failed to load analytics." onRetry={() => overviewQuery.refetch()} />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -164,6 +184,29 @@ export default function AnalyticsPage() {
             </Card>
           </div>
         )}
+
+        {/* GitHub-Style Consistency Map */}
+        <Card>
+          <CardHeader
+            title="Consistency Map"
+            icon={<CalendarDays className="h-4 w-4 text-[#4F9A66]" />}
+            action={
+              <span className="text-[12px] text-[#57606A] tabular-nums">
+                {formatDuration(
+                  (heatmapQuery.data?.data?.days ?? []).reduce((a, d) => a + d.focusedSeconds, 0),
+                )}{' '}
+                in last 6 months
+              </span>
+            }
+          />
+          <div className="mt-4">
+            <ActivityHeatmap
+              days={heatmapQuery.data?.data?.days ?? []}
+              weeks={26}
+              referenceDateKey={todayIso}
+            />
+          </div>
+        </Card>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Card className="lg:col-span-2">

@@ -9,14 +9,23 @@ import {
   CheckSquare,
   Clock,
   Edit3,
+  Flag,
   Play,
   Plus,
+  RotateCcw,
   Trash2,
   Zap,
 } from 'lucide-react';
-import type { PracticeTaskResponse } from '@10k-soat/api-client';
-import type { TaskPriority } from '@10k-soat/contracts';
+import {
+  applyOptimisticTaskPatch,
+  applyOptimisticTaskRemove,
+  applyOptimisticTaskToggle,
+  createOptimisticTask,
+  type PracticeTaskResponse,
+} from '@10k-soat/api-client';
+import type { ApiSuccessResponse, TaskPriority } from '@10k-soat/contracts';
 import { formatLocalDateKey, shiftDateKey } from '@10k-soat/design-tokens';
+import { buildWeeklyTaskPlan, parseQuickTaskInput } from '@10k-soat/domain';
 import { useApi } from '@/providers/app-providers';
 import { AppShell } from '@/components/layout/app-shell';
 import { Card } from '@/components/ui/card';
@@ -24,18 +33,22 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
+import { LinearProgress } from '@/components/ui/progress';
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/states';
 
-type PlannerTab = 'today' | 'upcoming' | 'backlog' | 'done' | 'all';
+type PlannerTab = 'today' | 'week' | 'inbox' | 'done';
 
-const PRIORITY_BADGE: Record<TaskPriority, { label: string; tone: 'neutral' | 'green' | 'amber' | 'danger' }> = {
-  LOW: { label: 'Low', tone: 'neutral' },
-  MEDIUM: { label: 'Medium', tone: 'green' },
-  HIGH: { label: 'High', tone: 'amber' },
-  URGENT: { label: 'Urgent', tone: 'danger' },
+const PRIORITY_META: Record<
+  TaskPriority,
+  { label: string; short: string; color: string; tone: 'neutral' | 'green' | 'amber' | 'danger' }
+> = {
+  URGENT: { label: 'Urgent', short: 'P1', color: '#DC2626', tone: 'danger' },
+  HIGH: { label: 'High', short: 'P2', color: '#D97706', tone: 'amber' },
+  MEDIUM: { label: 'Medium', short: 'P3', color: '#4F9A66', tone: 'green' },
+  LOW: { label: 'Low', short: 'P4', color: '#8B949E', tone: 'neutral' },
 };
 
-const DURATION_PRESETS = [25, 50, 90] as const;
+const DURATION_PRESETS = [15, 25, 50, 90] as const;
 
 export default function PlannerPage() {
   const queryClient = useQueryClient();
@@ -45,8 +58,8 @@ export default function PlannerPage() {
   const [title, setTitle] = useState('');
   const [userSkillId, setUserSkillId] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('MEDIUM');
-  const [estimatedMinutes, setEstimatedMinutes] = useState('50');
-  const [scheduleMode, setScheduleMode] = useState<'today' | 'tomorrow' | 'backlog' | 'custom'>('today');
+  const [estimatedMinutes, setEstimatedMinutes] = useState('25');
+  const [scheduleMode, setScheduleMode] = useState<'today' | 'tomorrow' | 'inbox' | 'custom'>('today');
   const [customDate, setCustomDate] = useState('');
   const [formError, setFormError] = useState('');
 
@@ -73,73 +86,67 @@ export default function PlannerPage() {
 
   const tasksQuery = useQuery({
     queryKey: ['tasks'],
-    queryFn: () => client.listTasks({ limit: 100 }),
+    queryFn: () => client.listTasks({ limit: 150 }),
     enabled: hydrated && hasToken,
   });
 
   const userTimezone = meQuery.data?.data?.profile?.timezone;
-  const todayIso = formatLocalDateKey(new Date(), userTimezone);
-  const tomorrowIso = shiftDateKey(todayIso, 1);
+  const todayIso = useMemo(() => formatLocalDateKey(new Date(), userTimezone), [userTimezone]);
+  const tomorrowIso = useMemo(() => shiftDateKey(todayIso, 1), [todayIso]);
 
   const skills = (skillsQuery.data?.data ?? []).filter((s) => s.status === 'ACTIVE');
   const allTasks = useMemo(() => tasksQuery.data?.data ?? [], [tasksQuery.data]);
+  const plan = useMemo(() => buildWeeklyTaskPlan(allTasks, todayIso), [allTasks, todayIso]);
 
-  const counts = useMemo(() => {
-    const incomplete = allTasks.filter((t) => t.status !== 'DONE' && t.status !== 'ARCHIVED');
-    return {
-      today: incomplete.filter((t) => t.plannedDate === todayIso).length,
-      upcoming: incomplete.filter((t) => t.plannedDate && t.plannedDate > todayIso).length,
-      backlog: incomplete.filter((t) => !t.plannedDate).length,
-      done: allTasks.filter((t) => t.status === 'DONE').length,
-      all: allTasks.length,
-    };
-  }, [allTasks, todayIso]);
+  const updateTasksCache = (updater: (prev: PracticeTaskResponse[]) => PracticeTaskResponse[]) => {
+    queryClient.setQueryData<ApiSuccessResponse<PracticeTaskResponse[]>>(['tasks'], (old) => ({
+      success: true,
+      data: updater(old?.data ?? []),
+      meta: old?.meta,
+    }));
+  };
 
-  const filteredTasks = useMemo(() => {
-    switch (tab) {
-      case 'today':
-        return allTasks.filter(
-          (t) => t.status !== 'DONE' && t.status !== 'ARCHIVED' && t.plannedDate === todayIso,
-        );
-      case 'upcoming':
-        return allTasks.filter(
-          (t) =>
-            t.status !== 'DONE' &&
-            t.status !== 'ARCHIVED' &&
-            t.plannedDate &&
-            t.plannedDate > todayIso,
-        );
-      case 'backlog':
-        return allTasks.filter(
-          (t) => t.status !== 'DONE' && t.status !== 'ARCHIVED' && !t.plannedDate,
-        );
-      case 'done':
-        return allTasks.filter((t) => t.status === 'DONE');
-      case 'all':
-        return allTasks;
-    }
-  }, [allTasks, tab, todayIso]);
+  const todayCompletion = useMemo(() => {
+    const doneToday = plan.done.filter((t) => t.plannedDate === todayIso).length;
+    const total = doneToday + plan.today.length;
+    return { doneToday, total, pct: total > 0 ? Math.round((doneToday / total) * 100) : 0 };
+  }, [plan.done, plan.today, todayIso]);
 
   const createMutation = useMutation({
     networkMode: 'always',
     mutationFn: async () => {
-      const plannedDate =
+      const parsed = parseQuickTaskInput(title.trim(), todayIso);
+      const finalPriority = parsed.priority ?? priority;
+      const mins = parsed.estimatedMinutes ?? (Number(estimatedMinutes) > 0 ? Number(estimatedMinutes) : undefined);
+      const defaultDate =
         scheduleMode === 'today'
           ? todayIso
           : scheduleMode === 'tomorrow'
             ? tomorrowIso
             : scheduleMode === 'custom'
-              ? customDate || undefined
-              : undefined;
+              ? customDate || null
+              : null;
+      const plannedDate = parsed.plannedDate !== undefined ? parsed.plannedDate : defaultDate;
       const idempotencyKey = crypto.randomUUID();
-      const mins = Number(estimatedMinutes);
-      const payload = {
-        title: title.trim(),
-        userSkillId: userSkillId || undefined,
-        priority,
-        status: 'TODO' as const,
+      const optimistic = createOptimisticTask({
+        id: `local-${idempotencyKey}`,
+        title: parsed.title,
+        priority: finalPriority,
         plannedDate,
-        estimatedMinutes: mins > 0 ? Math.min(720, Math.round(mins)) : undefined,
+        estimatedMinutes: mins ?? null,
+        userSkillId: userSkillId || null,
+      });
+      updateTasksCache((prev) => [optimistic, ...prev]);
+      setTitle('');
+      setFormError('');
+
+      const payload = {
+        title: parsed.title,
+        userSkillId: userSkillId || undefined,
+        priority: finalPriority,
+        status: 'TODO' as const,
+        plannedDate: plannedDate ?? undefined,
+        estimatedMinutes: mins ? Math.min(720, Math.round(mins)) : undefined,
         sortOrder: 0,
         idempotencyKey,
       };
@@ -154,8 +161,6 @@ export default function PlannerPage() {
       );
     },
     onSuccess: async (res) => {
-      setTitle('');
-      setFormError('');
       if (res.status !== 'queued') {
         await queryClient.invalidateQueries({ queryKey: ['tasks'] });
       }
@@ -167,6 +172,10 @@ export default function PlannerPage() {
     networkMode: 'always',
     mutationFn: (task: PracticeTaskResponse) => {
       const nextStatus = task.status === 'DONE' ? 'TODO' : 'DONE';
+      updateTasksCache((prev) => applyOptimisticTaskToggle(prev, task.id, nextStatus));
+      if (task.id.startsWith('local-')) {
+        return Promise.resolve({ status: 'queued' as const, clientMutationId: task.id });
+      }
       return submitOffline(
         {
           clientMutationId: crypto.randomUUID(),
@@ -186,12 +195,38 @@ export default function PlannerPage() {
     },
   });
 
+  const rescheduleTodayMutation = useMutation({
+    networkMode: 'always',
+    mutationFn: (task: PracticeTaskResponse) => {
+      updateTasksCache((prev) => applyOptimisticTaskPatch(prev, task.id, { plannedDate: todayIso }));
+      if (task.id.startsWith('local-')) {
+        return Promise.resolve({ status: 'queued' as const, clientMutationId: task.id });
+      }
+      return submitOffline(
+        {
+          clientMutationId: crypto.randomUUID(),
+          operation: 'TASK_UPDATE',
+          entityId: task.id,
+          expectedVersion: task.version,
+          clientTimestamp: new Date().toISOString(),
+          payload: { plannedDate: todayIso },
+        },
+        () => client.updateTask(task.id, { plannedDate: todayIso }),
+      );
+    },
+    onSuccess: async (res) => {
+      if (res.status !== 'queued') {
+        await queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      }
+    },
+  });
+
   const editMutation = useMutation({
     networkMode: 'always',
     mutationFn: () => {
       if (!editing) throw new Error('No task selected');
       const mins = Number(editMinutes);
-      const payload = {
+      const patch = {
         title: editTitle.trim(),
         description: editDescription.trim() || null,
         userSkillId: editSkillId || null,
@@ -199,6 +234,11 @@ export default function PlannerPage() {
         plannedDate: editDate || null,
         estimatedMinutes: mins > 0 ? Math.min(720, Math.round(mins)) : null,
       };
+      updateTasksCache((prev) => applyOptimisticTaskPatch(prev, editing.id, patch));
+      setEditing(null);
+      if (editing.id.startsWith('local-')) {
+        return Promise.resolve({ status: 'queued' as const, clientMutationId: editing.id });
+      }
       return submitOffline(
         {
           clientMutationId: crypto.randomUUID(),
@@ -206,13 +246,12 @@ export default function PlannerPage() {
           entityId: editing.id,
           expectedVersion: editing.version,
           clientTimestamp: new Date().toISOString(),
-          payload,
+          payload: patch,
         },
-        () => client.updateTask(editing.id, payload),
+        () => client.updateTask(editing.id, patch),
       );
     },
     onSuccess: async (res) => {
-      setEditing(null);
       if (res.status !== 'queued') {
         await queryClient.invalidateQueries({ queryKey: ['tasks'] });
       }
@@ -221,8 +260,12 @@ export default function PlannerPage() {
 
   const deleteMutation = useMutation({
     networkMode: 'always',
-    mutationFn: (task: PracticeTaskResponse) =>
-      submitOffline(
+    mutationFn: (task: PracticeTaskResponse) => {
+      updateTasksCache((prev) => applyOptimisticTaskRemove(prev, task.id));
+      if (task.id.startsWith('local-')) {
+        return Promise.resolve({ status: 'queued' as const, clientMutationId: task.id });
+      }
+      return submitOffline(
         {
           clientMutationId: crypto.randomUUID(),
           operation: 'TASK_DELETE',
@@ -231,7 +274,8 @@ export default function PlannerPage() {
           payload: {},
         },
         () => client.deleteTask(task.id),
-      ),
+      );
+    },
     onSuccess: async (res) => {
       if (res.status !== 'queued') {
         await queryClient.invalidateQueries({ queryKey: ['tasks'] });
@@ -262,9 +306,131 @@ export default function PlannerPage() {
     return `/focus?${params.toString()}`;
   };
 
-  const plannedTotalMinutes = filteredTasks
-    .filter((t) => t.status !== 'DONE')
-    .reduce((acc, t) => acc + (t.estimatedMinutes ?? 0), 0);
+  const renderTaskRow = (task: PracticeTaskResponse, showMoveToday = false) => {
+    const isDone = task.status === 'DONE';
+    const pMeta = PRIORITY_META[task.priority];
+    const skillLabel = task.userSkill?.customName ?? task.userSkill?.skill.name ?? null;
+
+    return (
+      <div
+        key={task.id}
+        className="flex flex-wrap items-center justify-between gap-3 py-3 group"
+      >
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <button
+            type="button"
+            aria-label={isDone ? `Mark ${task.title} incomplete` : `Complete ${task.title}`}
+            onClick={() => toggleMutation.mutate(task)}
+            className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer ${
+              isDone
+                ? 'border-[#4F9A66] bg-[#4F9A66] text-white'
+                : 'bg-white hover:bg-[#EAF5ED]'
+            }`}
+            style={!isDone ? { borderColor: pMeta.color } : undefined}
+          >
+            {isDone ? <Check className="h-3 w-3 stroke-[3]" /> : null}
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <p
+              className={`text-[13.5px] font-medium ${
+                isDone ? 'text-[#8B949E] line-through' : 'text-[#161B22]'
+              }`}
+            >
+              {task.title}
+            </p>
+            {task.description ? (
+              <p className="mt-0.5 truncate text-[12px] text-[#57606A]">{task.description}</p>
+            ) : null}
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <span
+                className="inline-flex items-center gap-1 text-[11px] font-semibold"
+                style={{ color: pMeta.color }}
+              >
+                <Flag className="h-3 w-3" />
+                {pMeta.short}
+              </span>
+              {skillLabel ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#F3F5F7] px-2 py-0.5 text-[11px] text-[#57606A]">
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: task.userSkill?.colorHex ?? '#4F9A66' }}
+                  />
+                  {skillLabel}
+                </span>
+              ) : null}
+              {task.estimatedMinutes ? (
+                <span className="inline-flex items-center gap-1 text-[11px] text-[#57606A] tabular-nums">
+                  <Clock className="h-3 w-3" />
+                  {task.estimatedMinutes}m
+                </span>
+              ) : null}
+              {task.plannedDate ? (
+                <span
+                  className={`inline-flex items-center gap-1 text-[11px] tabular-nums ${
+                    task.plannedDate < todayIso && !isDone
+                      ? 'font-medium text-[#DC2626]'
+                      : 'text-[#57606A]'
+                  }`}
+                >
+                  <Calendar className="h-3 w-3" />
+                  {task.plannedDate === todayIso ? 'Today' : task.plannedDate}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {showMoveToday && !isDone ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => rescheduleTodayMutation.mutate(task)}
+            >
+              <RotateCcw className="h-3 w-3 text-[#4F9A66]" />
+              Today
+            </Button>
+          ) : null}
+          {!isDone ? (
+            <>
+              <Link href={focusHref(task, true)} title="Start 2-Minute Rule">
+                <Button size="sm" variant="secondary">
+                  <Zap className="h-3 w-3 text-[#2D6A43]" />
+                  2m
+                </Button>
+              </Link>
+              <Link href={focusHref(task)}>
+                <Button size="sm" variant="secondary">
+                  <Play className="h-3 w-3 fill-current text-[#4F9A66]" />
+                  Focus
+                </Button>
+              </Link>
+            </>
+          ) : null}
+          <button
+            type="button"
+            aria-label={`Edit ${task.title}`}
+            onClick={() => openEdit(task)}
+            className="rounded-lg p-1.5 text-[#57606A] hover:bg-[#F3F5F7] hover:text-[#161B22] cursor-pointer"
+          >
+            <Edit3 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Delete ${task.title}`}
+            onClick={() => deleteMutation.mutate(task)}
+            className="rounded-lg p-1.5 text-[#57606A] hover:bg-[#FEF2F2] hover:text-[#DC2626] cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const todayCount = plan.today.length + plan.overdue.length;
+  const weekCount = plan.days.reduce((acc, d) => acc + d.tasks.length, 0);
 
   return (
     <AppShell>
@@ -272,23 +438,27 @@ export default function PlannerPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-[22px] font-bold tracking-tight text-[#161B22]">
-              Work Planner &amp; Tasks
+              Tasks &amp; Weekly Planner
             </h1>
             <p className="mt-1 text-[13px] text-[#57606A]">
-              Plan focused work, link tasks to your 10K skills, and launch directly into the timer.
+              Fast Todoist-style planning with natural input: try{' '}
+              <code className="rounded bg-[#F3F5F7] px-1.5 py-0.5 text-[11px] text-[#2D6A43]">
+                Write spec !p1 45m @tomorrow
+              </code>
             </p>
           </div>
-          {plannedTotalMinutes > 0 ? (
-            <div className="inline-flex items-center gap-2 rounded-lg border border-[#C8E6CE] bg-[#EAF5ED] px-3 py-1.5 text-[12px] font-medium text-[#2D6A43] tabular-nums">
-              <Clock className="h-3.5 w-3.5" />
-              {plannedTotalMinutes >= 60
-                ? `${Math.floor(plannedTotalMinutes / 60)}h ${plannedTotalMinutes % 60}m planned`
-                : `${plannedTotalMinutes}m planned`}
+          <div className="w-48 space-y-1">
+            <div className="flex justify-between text-[11px] font-medium text-[#57606A] tabular-nums">
+              <span>Today Progress</span>
+              <span>
+                {todayCompletion.doneToday}/{todayCompletion.total}
+              </span>
             </div>
-          ) : null}
+            <LinearProgress percent={todayCompletion.pct} />
+          </div>
         </div>
 
-        {/* Quick Add Card */}
+        {/* Smart Quick-Add Bar */}
         <Card>
           <form
             onSubmit={(e) => {
@@ -304,13 +474,13 @@ export default function PlannerPage() {
             <div className="flex flex-col gap-3 sm:flex-row">
               <div className="flex-1">
                 <Input
-                  placeholder="What do you want to finish? (e.g. Implement auth refresh rotation)"
+                  placeholder="Add task… e.g. Review PR !p1 25m @today"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   aria-label="Task title"
                 />
               </div>
-              <Button type="submit" loading={createMutation.isPending}>
+              <Button type="submit">
                 <Plus className="h-4 w-4" />
                 Add Task
               </Button>
@@ -322,7 +492,7 @@ export default function PlannerPage() {
                 value={userSkillId}
                 onChange={(e) => setUserSkillId(e.target.value)}
               >
-                <option value="">No skill linked</option>
+                <option value="">General</option>
                 {skills.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.displayName}
@@ -335,23 +505,21 @@ export default function PlannerPage() {
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as TaskPriority)}
               >
-                <option value="LOW">Low</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="HIGH">High</option>
-                <option value="URGENT">Urgent</option>
+                <option value="URGENT">P1 · Urgent</option>
+                <option value="HIGH">P2 · High</option>
+                <option value="MEDIUM">P3 · Medium</option>
+                <option value="LOW">P4 · Low</option>
               </Select>
 
               <div className="space-y-1.5">
-                <label className="block text-[12px] font-medium text-[#161B22]">
-                  Estimate (min)
-                </label>
-                <div className="flex items-center gap-1.5">
+                <label className="block text-[12px] font-medium text-[#161B22]">Estimate</label>
+                <div className="flex items-center gap-1">
                   {DURATION_PRESETS.map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => setEstimatedMinutes(String(m))}
-                      className={`h-9 rounded-lg border px-2.5 text-[12px] font-medium tabular-nums cursor-pointer transition-colors ${
+                      className={`h-9 flex-1 rounded-lg border text-[12px] font-medium tabular-nums cursor-pointer transition-colors ${
                         estimatedMinutes === String(m)
                           ? 'border-[#4F9A66] bg-[#EAF5ED] text-[#2D6A43]'
                           : 'border-[#E5E8EB] bg-white text-[#57606A] hover:bg-[#F7F8FA]'
@@ -360,15 +528,6 @@ export default function PlannerPage() {
                       {m}m
                     </button>
                   ))}
-                  <input
-                    type="number"
-                    min={1}
-                    max={720}
-                    value={estimatedMinutes}
-                    onChange={(e) => setEstimatedMinutes(e.target.value)}
-                    aria-label="Custom estimated minutes"
-                    className="h-9 w-16 rounded-lg border border-[#E5E8EB] bg-white px-2 text-[12px] text-[#161B22] tabular-nums focus:border-[#4F9A66] focus:outline-none"
-                  />
                 </div>
               </div>
 
@@ -379,14 +538,14 @@ export default function PlannerPage() {
                     value={scheduleMode}
                     onChange={(e) =>
                       setScheduleMode(
-                        e.target.value as 'today' | 'tomorrow' | 'backlog' | 'custom',
+                        e.target.value as 'today' | 'tomorrow' | 'inbox' | 'custom',
                       )
                     }
                     className="h-9 flex-1 rounded-lg border border-[#E5E8EB] bg-white px-2.5 text-[13px] text-[#161B22] focus:border-[#4F9A66] focus:outline-none"
                   >
                     <option value="today">Today</option>
                     <option value="tomorrow">Tomorrow</option>
-                    <option value="backlog">Backlog</option>
+                    <option value="inbox">Inbox (Unscheduled)</option>
                     <option value="custom">Pick date…</option>
                   </select>
                   {scheduleMode === 'custom' ? (
@@ -403,7 +562,7 @@ export default function PlannerPage() {
 
             {!isOnline ? (
               <p className="rounded-lg bg-[#FFF8E6] px-3 py-2 text-[12px] text-[#8A5A00]" role="status">
-                You are offline. New tasks and updates will sync automatically when you reconnect.
+                Offline mode — changes appear instantly and sync automatically when reconnected.
               </p>
             ) : null}
             {formError ? (
@@ -414,154 +573,137 @@ export default function PlannerPage() {
           </form>
         </Card>
 
-        {/* Filter Pills */}
+        {/* Segmented Tabs */}
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
-              ['today', 'Today', counts.today],
-              ['upcoming', 'Upcoming', counts.upcoming],
-              ['backlog', 'Backlog', counts.backlog],
-              ['done', 'Completed', counts.done],
-              ['all', 'All', counts.all],
+              ['today', 'Today', todayCount],
+              ['week', 'This Week', weekCount],
+              ['inbox', 'Inbox', plan.inbox.length],
+              ['done', 'Done', plan.done.length],
             ] as const
           ).map(([key, label, count]) => (
             <button
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12px] font-medium cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-[12px] font-semibold cursor-pointer transition-colors ${
                 tab === key
                   ? 'border-[#4F9A66] bg-[#EAF5ED] text-[#2D6A43]'
                   : 'border-[#E5E8EB] bg-white text-[#57606A] hover:bg-[#F7F8FA]'
               }`}
             >
               {label}
-              <span className="rounded-full bg-black/5 px-1.5 py-0.2 text-[11px] tabular-nums">
+              <span className="rounded-full bg-black/5 px-1.5 text-[11px] tabular-nums">
                 {count}
               </span>
             </button>
           ))}
         </div>
 
-        {/* Task List */}
-        <Card>
-          {tasksQuery.isLoading ? (
+        {/* Loading / Error only when NO cached data */}
+        {tasksQuery.isLoading && !tasksQuery.data ? (
+          <Card>
             <SkeletonRows count={4} />
-          ) : tasksQuery.isError ? (
+          </Card>
+        ) : tasksQuery.isError && !tasksQuery.data ? (
+          <Card>
             <ErrorState message="Could not load tasks." onRetry={() => tasksQuery.refetch()} />
-          ) : filteredTasks.length === 0 ? (
-            <EmptyState
-              icon={<CheckSquare className="h-5 w-5" />}
-              title={`No tasks in ${tab}`}
-              description="Add a task above to plan deliberate practice blocks and track daily execution."
-            />
-          ) : (
-            <div className="divide-y divide-[#EEF1F4]">
-              {filteredTasks.map((task) => {
-                const isDone = task.status === 'DONE';
-                const pMeta = PRIORITY_BADGE[task.priority];
-                const skillLabel =
-                  task.userSkill?.customName ?? task.userSkill?.skill.name ?? null;
+          </Card>
+        ) : tab === 'today' ? (
+          <div className="space-y-4">
+            {plan.overdue.length > 0 ? (
+              <Card className="border-[#FECACA]">
+                <div className="mb-2 flex items-center justify-between">
+                  <h2 className="text-[13px] font-bold text-[#DC2626]">
+                    Overdue ({plan.overdue.length})
+                  </h2>
+                  <Badge tone="danger">Needs reschedule</Badge>
+                </div>
+                <div className="divide-y divide-[#EEF1F4]">
+                  {plan.overdue.map((t) => renderTaskRow(t, true))}
+                </div>
+              </Card>
+            ) : null}
 
-                return (
-                  <div
-                    key={task.id}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3"
-                  >
-                    <div className="flex min-w-0 flex-1 items-start gap-3">
-                      <button
-                        type="button"
-                        aria-label={isDone ? `Mark ${task.title} incomplete` : `Complete ${task.title}`}
-                        onClick={() => toggleMutation.mutate(task)}
-                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer ${
-                          isDone
-                            ? 'border-[#4F9A66] bg-[#4F9A66] text-white'
-                            : 'border-[#D0D7DE] bg-white hover:border-[#4F9A66]'
-                        }`}
-                      >
-                        {isDone ? <Check className="h-3 w-3 stroke-[3]" /> : null}
-                      </button>
-
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className={`text-[13px] font-medium ${
-                            isDone ? 'text-[#8B949E] line-through' : 'text-[#161B22]'
-                          }`}
-                        >
-                          {task.title}
-                        </p>
-                        {task.description ? (
-                          <p className="mt-0.5 truncate text-[12px] text-[#57606A]">
-                            {task.description}
-                          </p>
-                        ) : null}
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <Badge tone={pMeta.tone}>{pMeta.label}</Badge>
-                          {skillLabel ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#F3F5F7] px-2 py-0.5 text-[11px] text-[#57606A]">
-                              <span
-                                className="h-1.5 w-1.5 rounded-full"
-                                style={{ backgroundColor: task.userSkill?.colorHex ?? '#4F9A66' }}
-                              />
-                              {skillLabel}
-                            </span>
-                          ) : null}
-                          {task.estimatedMinutes ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-[#57606A] tabular-nums">
-                              <Clock className="h-3 w-3" />
-                              {task.estimatedMinutes}m
-                            </span>
-                          ) : null}
-                          {task.plannedDate ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-[#57606A] tabular-nums">
-                              <Calendar className="h-3 w-3" />
-                              {task.plannedDate === todayIso ? 'Today' : task.plannedDate}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {!isDone ? (
-                        <>
-                          <Link href={focusHref(task, true)} title="Start with the 2-Minute Rule">
-                            <Button size="sm" variant="secondary">
-                              <Zap className="h-3 w-3 text-[#2D6A43]" />
-                              2m
-                            </Button>
-                          </Link>
-                          <Link href={focusHref(task)}>
-                            <Button size="sm" variant="secondary">
-                              <Play className="h-3 w-3 fill-current text-[#4F9A66]" />
-                              Focus
-                            </Button>
-                          </Link>
-                        </>
-                      ) : null}
-                      <button
-                        type="button"
-                        aria-label={`Edit ${task.title}`}
-                        onClick={() => openEdit(task)}
-                        className="rounded-lg p-1.5 text-[#57606A] hover:bg-[#F3F5F7] hover:text-[#161B22] cursor-pointer"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${task.title}`}
-                        onClick={() => deleteMutation.mutate(task)}
-                        className="rounded-lg p-1.5 text-[#57606A] hover:bg-[#FEF2F2] hover:text-[#DC2626] cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+            <Card>
+              <h2 className="mb-2 text-[13px] font-bold text-[#161B22]">
+                Today ({plan.today.length})
+              </h2>
+              {plan.today.length === 0 ? (
+                <EmptyState
+                  icon={<CheckSquare className="h-5 w-5" />}
+                  title="All clear for today"
+                  description="Add a focused task above to build momentum."
+                />
+              ) : (
+                <div className="divide-y divide-[#EEF1F4]">
+                  {plan.today.map((t) => renderTaskRow(t))}
+                </div>
+              )}
+            </Card>
+          </div>
+        ) : tab === 'week' ? (
+          <div className="space-y-3">
+            {plan.days.map((day) => {
+              const dt = new Date(`${day.dateKey}T00:00:00Z`);
+              const dayLabel = day.isToday
+                ? 'Today'
+                : day.isTomorrow
+                  ? 'Tomorrow'
+                  : dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+              return (
+              <Card key={day.dateKey} className={day.isToday ? 'border-[#C8E6CE]' : ''}>
+                <div className="mb-2 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[14px] font-bold text-[#161B22]">{dayLabel}</h2>
+                    <span className="text-[12px] text-[#8B949E] tabular-nums">{day.dateKey}</span>
+                    {day.isToday ? <Badge tone="green">Today</Badge> : null}
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
+                  <span className="text-[12px] text-[#57606A] tabular-nums">
+                    {day.tasks.length} {day.tasks.length === 1 ? 'task' : 'tasks'}
+                  </span>
+                </div>
+                {day.tasks.length === 0 ? (
+                  <p className="py-1.5 text-[12px] text-[#8B949E]">No tasks scheduled.</p>
+                ) : (
+                  <div className="divide-y divide-[#EEF1F4]">
+                    {day.tasks.map((t) => renderTaskRow(t))}
+                  </div>
+                )}
+              </Card>
+              );
+            })}
+          </div>
+        ) : tab === 'inbox' ? (
+          <Card>
+            {plan.inbox.length === 0 ? (
+              <EmptyState
+                icon={<CheckSquare className="h-5 w-5" />}
+                title="Inbox is empty"
+                description="Capture quick ideas anytime with @inbox."
+              />
+            ) : (
+              <div className="divide-y divide-[#EEF1F4]">
+                {plan.inbox.map((t) => renderTaskRow(t, true))}
+              </div>
+            )}
+          </Card>
+        ) : (
+          <Card>
+            {plan.done.length === 0 ? (
+              <EmptyState
+                icon={<CheckSquare className="h-5 w-5" />}
+                title="No completed tasks yet"
+                description="Check off tasks to track your daily execution."
+              />
+            ) : (
+              <div className="divide-y divide-[#EEF1F4]">
+                {plan.done.map((t) => renderTaskRow(t))}
+              </div>
+            )}
+          </Card>
+        )}
       </div>
 
       {/* Edit Modal */}
@@ -596,7 +738,7 @@ export default function PlannerPage() {
               value={editSkillId}
               onChange={(e) => setEditSkillId(e.target.value)}
             >
-              <option value="">No skill linked</option>
+              <option value="">General</option>
               {skills.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.displayName}
@@ -608,10 +750,10 @@ export default function PlannerPage() {
               value={editPriority}
               onChange={(e) => setEditPriority(e.target.value as TaskPriority)}
             >
-              <option value="LOW">Low</option>
-              <option value="MEDIUM">Medium</option>
-              <option value="HIGH">High</option>
-              <option value="URGENT">Urgent</option>
+              <option value="URGENT">P1 · Urgent</option>
+              <option value="HIGH">P2 · High</option>
+              <option value="MEDIUM">P3 · Medium</option>
+              <option value="LOW">P4 · Low</option>
             </Select>
             <Input
               label="Planned Date"

@@ -39,8 +39,8 @@ export function SessionHistoryScreen() {
             variant="secondary"
             onPress={() => router.push('/modals/add-session')}
           />
-          {query.isLoading ? <LoadingState /> : null}
-          {query.isError ? <ErrorState onRetry={() => query.refetch()} /> : null}
+          {query.isLoading && items.length === 0 ? <LoadingState /> : null}
+          {query.isError && items.length === 0 ? <ErrorState onRetry={() => query.refetch()} /> : null}
         </View>
       }
       ListEmptyComponent={

@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { computeLiveSessionMetrics } from '@10k-soat/api-client';
+import {
+  GENERAL_FOCUS_SKILL_ID,
+  GENERAL_FOCUS_SKILL_NAME,
+  computeLiveSessionMetrics,
+} from '@10k-soat/api-client';
 import type { FocusMode } from '@10k-soat/contracts';
 import { formatTimerClock } from '@10k-soat/design-tokens';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,7 +27,6 @@ import {
   Button,
   Card,
   CircularTimerRing,
-  EmptyState,
   Input,
   Textarea,
 } from '../components/ui/index.js';
@@ -112,8 +115,9 @@ export function FocusPage() {
   }, [timerSession]);
 
   const activePreset = PRESETS.find((p) => p.id === preset) ?? PRESETS[1]!;
-  const resolvedSkillId = selectedSkillId || skills[0]?.id || '';
+  const resolvedSkillId = selectedSkillId || skills[0]?.id || GENERAL_FOCUS_SKILL_ID;
   const selectedSkill = skills.find((s) => s.id === resolvedSkillId);
+  const selectedSkillName = selectedSkill?.displayName ?? GENERAL_FOCUS_SKILL_NAME;
 
   const metrics = useMemo(() => {
     if (!timerSession) return null;
@@ -153,16 +157,12 @@ export function FocusPage() {
   const handleStart = () => {
     setError(null);
     setFeedback(null);
-    if (!selectedSkill) {
-      setError('Add or select a skill before starting the focus timer.');
-      return;
-    }
     const mins =
       preset === 'custom' ? Math.max(1, Number(customMinutes) || 25) : activePreset.minutes;
     void timer.start({
-      userSkillId: selectedSkill.id,
-      skillName: selectedSkill.displayName,
-      skillColorHex: selectedSkill.colorHex,
+      userSkillId: selectedSkill?.id ?? GENERAL_FOCUS_SKILL_ID,
+      skillName: selectedSkillName,
+      skillColorHex: selectedSkill?.colorHex ?? '#4F9A66',
       mode: activePreset.mode,
       plannedDurationSeconds: mins ? mins * 60 : null,
       notes: notes.trim() || null,
@@ -234,21 +234,26 @@ export function FocusPage() {
         </div>
       </div>
 
-      {skills.length === 0 && !timerSession ? (
-        <EmptyState
-          title="No active skills yet"
-          description="Create your first skill in My Skills to start tracking focused practice."
-        />
-      ) : (
-        <Card padding="lg" className="mx-auto max-w-3xl">
+      <Card padding="lg" className="mx-auto max-w-3xl">
           {!timerSession ? (
             <div className="space-y-6">
-              {/* Skill Picker Pills */}
+              {/* Skill Picker Pills — General Focus always available for 0ms start */}
               <div>
                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#8B949E]">
                   Skill
                 </p>
                 <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSkillId(GENERAL_FOCUS_SKILL_ID)}
+                    className={`rounded-full border px-3.5 py-1.5 text-[12px] font-medium transition-all cursor-pointer ${
+                      resolvedSkillId === GENERAL_FOCUS_SKILL_ID
+                        ? 'border-[#161B22] bg-[#161B22] text-white shadow-xs'
+                        : 'border-[#E5E8EB] bg-[#F7F8FA] text-[#57606A] hover:bg-[#EEF1F4]'
+                    }`}
+                  >
+                    {GENERAL_FOCUS_SKILL_NAME}
+                  </button>
                   {skills.map((skill) => {
                     const active = skill.id === resolvedSkillId;
                     return (
@@ -321,7 +326,7 @@ export function FocusPage() {
                     {displayClock}
                   </span>
                   <span className="mt-1 text-[12px] text-[#57606A] truncate max-w-[160px]">
-                    {selectedSkill?.displayName}
+                    {selectedSkillName}
                   </span>
                 </CircularTimerRing>
 
@@ -384,35 +389,18 @@ export function FocusPage() {
                       ? 'ON BREAK'
                       : 'PAUSED'}
                 </span>
-                <span className="mt-1 text-[46px] font-bold tracking-tight text-[#161B22] tabular-nums">
+                <span className="mt-1 text-[48px] font-bold tracking-tight text-[#161B22] tabular-nums">
                   {displayClock}
-                </span>
-                <span className="mt-1 text-[11px] text-[#57606A] tabular-nums">
-                  Elapsed: {formatTimerClock(metrics?.focusedSeconds ?? 0)}
                 </span>
               </CircularTimerRing>
 
-              {/* Focused / Paused / Break Breakdown */}
-              <div className="grid w-full max-w-md grid-cols-3 gap-2.5">
-                <div className="rounded-xl border border-[#EEF1F4] bg-[#FAFBFB] p-3 text-center">
-                  <p className="text-[11px] text-[#8B949E]">Focused</p>
-                  <p className="mt-0.5 text-[14px] font-bold text-[#2D6A43] tabular-nums">
-                    {formatTimerClock(metrics?.focusedSeconds ?? 0)}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-[#EEF1F4] bg-[#FAFBFB] p-3 text-center">
-                  <p className="text-[11px] text-[#8B949E]">Paused</p>
-                  <p className="mt-0.5 text-[14px] font-bold text-[#161B22] tabular-nums">
-                    {formatTimerClock(metrics?.pausedSeconds ?? 0)}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-[#EEF1F4] bg-[#FAFBFB] p-3 text-center">
-                  <p className="text-[11px] text-[#8B949E]">Break</p>
-                  <p className="mt-0.5 text-[14px] font-bold text-[#161B22] tabular-nums">
-                    {formatTimerClock(metrics?.breakSeconds ?? 0)}
-                  </p>
-                </div>
-              </div>
+              {metrics && (metrics.pausedSeconds > 0 || metrics.breakSeconds > 0) ? (
+                <p className="text-[12px] text-[#8B949E] tabular-nums">
+                  {metrics.pausedSeconds > 0 ? `Paused ${formatTimerClock(metrics.pausedSeconds)}` : ''}
+                  {metrics.pausedSeconds > 0 && metrics.breakSeconds > 0 ? ' · ' : ''}
+                  {metrics.breakSeconds > 0 ? `Break ${formatTimerClock(metrics.breakSeconds)}` : ''}
+                </p>
+              ) : null}
 
               <div className="w-full max-w-md">
                 <Textarea
@@ -476,8 +464,7 @@ export function FocusPage() {
               {error}
             </div>
           ) : null}
-        </Card>
-      )}
+      </Card>
 
       {/* Event Timeline */}
       {timerSession && timerSession.events.length > 0 ? (

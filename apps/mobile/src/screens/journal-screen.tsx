@@ -41,8 +41,8 @@ export function JournalScreen() {
       ListHeaderComponent={
         <View style={{ gap: spacing.sm }}>
           <Button title="+ New Journal Entry" onPress={() => router.push('/modals/create-journal')} />
-          {query.isLoading ? <LoadingState /> : null}
-          {query.isError ? <ErrorState onRetry={() => query.refetch()} /> : null}
+          {query.isLoading && entries.length === 0 ? <LoadingState /> : null}
+          {query.isError && entries.length === 0 ? <ErrorState onRetry={() => query.refetch()} /> : null}
         </View>
       }
       ListEmptyComponent={

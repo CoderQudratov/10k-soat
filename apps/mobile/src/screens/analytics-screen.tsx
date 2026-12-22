@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { GoalType } from '@10k-soat/contracts';
-import { formatDuration } from '@10k-soat/design-tokens';
+import { formatDuration, formatLocalDateKey, shiftDateKey } from '@10k-soat/design-tokens';
 import { mobileApiClient } from '@/lib/api';
 import { useMobileAuth } from '@/lib/auth-context';
 import { colors, radius, spacing, tabularNums } from '@/theme';
@@ -15,7 +15,8 @@ import { Button } from '@/components/button';
 import { Input } from '@/components/input';
 import { ProgressBar } from '@/components/progress-bar';
 import { WeeklyBarChart } from '@/components/weekly-bar-chart';
-import { EmptyState, ErrorState, LoadingState } from '@/components/states';
+import { ActivityHeatmap } from '@/components/activity-heatmap';
+import { EmptyState } from '@/components/states';
 
 const GOAL_TYPES: Array<{ value: GoalType; label: string }> = [
   { value: 'DAILY', label: 'Daily' },
@@ -35,6 +36,18 @@ export function AnalyticsScreen() {
   const [goalMinutes, setGoalMinutes] = useState('300');
   const [goalError, setGoalError] = useState('');
 
+  const meQuery = useQuery({
+    queryKey: ['me'],
+    queryFn: () => mobileApiClient.getMe(),
+    enabled: hasToken,
+  });
+
+  const userTz =
+    meQuery.data?.data?.profile?.timezone ||
+    Intl.DateTimeFormat().resolvedOptions().timeZone ||
+    'UTC';
+  const todayIso = useMemo(() => formatLocalDateKey(new Date(), userTz), [userTz]);
+
   const overviewQuery = useQuery({
     queryKey: ['analytics-overview'],
     queryFn: () => mobileApiClient.getAnalyticsOverview(),
@@ -44,6 +57,16 @@ export function AnalyticsScreen() {
   const trendsQuery = useQuery({
     queryKey: ['analytics-trends', days],
     queryFn: () => mobileApiClient.getAnalyticsTrends(days),
+    enabled: hasToken,
+  });
+
+  const heatmapQuery = useQuery({
+    queryKey: ['calendar-heatmap', '20w', todayIso],
+    queryFn: () =>
+      mobileApiClient.getCalendarHeatmap({
+        from: shiftDateKey(todayIso, -140),
+        to: todayIso,
+      }),
     enabled: hasToken,
   });
 
@@ -99,8 +122,8 @@ export function AnalyticsScreen() {
     return (
       <View style={{ flex: 1, padding: spacing.base, justifyContent: 'center' }}>
         <EmptyState
-          title="Sign in required"
-          description="Sign in to view practice analytics and skill distribution."
+          title="Sign in to view analytics"
+          description="Track your consistency heatmap, streaks, and mastery velocity across devices."
           actionTitle="Sign In"
           onAction={() => router.push('/auth/login')}
         />
@@ -108,6 +131,9 @@ export function AnalyticsScreen() {
     );
   }
 
+  const overview = overviewQuery.data?.data;
+  const heatmapDays = heatmapQuery.data?.data?.days ?? [];
+  const activeDaysCount = heatmapDays.filter((d) => d.focusedSeconds > 0).length;
   const skills = skillsQuery.data?.data ?? [];
   const maxSec = Math.max(1, ...skills.map((s) => s.totalFocusedSeconds));
   const periodSec = chartData.reduce((a, d) => a + d.focusedSeconds, 0);
@@ -117,205 +143,233 @@ export function AnalyticsScreen() {
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={
         <RefreshControl
-          refreshing={overviewQuery.isRefetching}
+          refreshing={overviewQuery.isRefetching && !overviewQuery.isLoading}
           onRefresh={() => {
-            overviewQuery.refetch();
-            trendsQuery.refetch();
-            goalsQuery.refetch();
+            void overviewQuery.refetch();
+            void trendsQuery.refetch();
+            void heatmapQuery.refetch();
+            void goalsQuery.refetch();
           }}
         />
       }
       contentContainerStyle={{ padding: spacing.base, gap: spacing.md, paddingBottom: spacing.xxl }}
     >
-      <View style={{ flexDirection: 'row', gap: spacing.xs }}>
-        {([7, 30] as const).map((d) => (
-          <Pressable
-            key={d}
-            onPress={() => setDays(d)}
-            style={{
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.xs + 2,
-              borderRadius: radius.full,
-              borderWidth: 1,
-              borderColor: days === d ? colors.green500 : colors.borderDefault,
-              backgroundColor: days === d ? colors.green50 : colors.bgSurface,
-            }}
-          >
-            <ThemedText
-              variant="caption"
-              style={{ color: days === d ? colors.green700 : colors.textSecondary, fontWeight: '600' }}
-            >
-              Last {d} Days
-            </ThemedText>
-          </Pressable>
-        ))}
+      {/* 4 Instant KPI Tiles */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+        <Card style={{ width: '48%', flexGrow: 1, padding: spacing.md, gap: 2 }}>
+          <ThemedText variant="micro">Total Practice</ThemedText>
+          <ThemedText variant="headline" style={tabularNums}>
+            {formatDuration(overview?.totalFocusedSeconds ?? 0)}
+          </ThemedText>
+        </Card>
+        <Card style={{ width: '48%', flexGrow: 1, padding: spacing.md, gap: 2 }}>
+          <ThemedText variant="micro">Last 7 Days</ThemedText>
+          <ThemedText variant="headline" style={[{ color: colors.green700 }, tabularNums]}>
+            {formatDuration(overview?.last7DaysFocusedSeconds ?? 0)}
+          </ThemedText>
+        </Card>
+        <Card style={{ width: '48%', flexGrow: 1, padding: spacing.md, gap: 2 }}>
+          <ThemedText variant="micro">Current Streak</ThemedText>
+          <ThemedText variant="headline" style={tabularNums}>
+            {overview?.streak.currentStreak ?? 0} days
+          </ThemedText>
+        </Card>
+        <Card style={{ width: '48%', flexGrow: 1, padding: spacing.md, gap: 2 }}>
+          <ThemedText variant="micro">Best Streak</ThemedText>
+          <ThemedText variant="headline" style={tabularNums}>
+            {overview?.streak.longestStreak ?? 0} days
+          </ThemedText>
+        </Card>
       </View>
 
-      {overviewQuery.isLoading ? (
-        <LoadingState />
-      ) : overviewQuery.isError ? (
-        <ErrorState onRetry={() => overviewQuery.refetch()} />
-      ) : (
-        <>
-          <Card style={{ gap: spacing.sm }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <ThemedText variant="headline">Practice Volume</ThemedText>
-              <ThemedText variant="bodyMedium" style={[{ color: colors.green700, fontWeight: '700' }, tabularNums]}>
-                {formatDuration(periodSec)}
-              </ThemedText>
-            </View>
-            <WeeklyBarChart data={chartData} />
-          </Card>
+      {/* GitHub-Style Consistency Heatmap inside Analytics */}
+      <Card style={{ gap: spacing.sm }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View>
+            <ThemedText variant="headline">Consistency Map</ThemedText>
+            <ThemedText variant="micro">{activeDaysCount} active days · last 20 weeks</ThemedText>
+          </View>
+          <Badge label={`${overview?.streak.currentStreak ?? 0}d streak`} tone="green" />
+        </View>
+        <ActivityHeatmap
+          days={heatmapDays}
+          weeks={20}
+          cellSize={12}
+          onSelectDate={(date) => router.push(`/calendar?date=${date}`)}
+        />
+      </Card>
 
-          <Card style={{ gap: spacing.md }}>
-            <ThemedText variant="headline">Hours by Skill</ThemedText>
-            {skills.length === 0 ? (
-              <ThemedText variant="subhead">No skills recorded yet.</ThemedText>
-            ) : (
-              skills.map((s) => (
-                <View key={s.id} style={{ gap: 4 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <ThemedText variant="bodyMedium">{s.displayName}</ThemedText>
-                    <ThemedText variant="caption" style={tabularNums}>
-                      {formatDuration(s.totalFocusedSeconds)}
-                    </ThemedText>
-                  </View>
-                  <ProgressBar
-                    percent={(s.totalFocusedSeconds / maxSec) * 100}
-                    color={s.colorHex ?? colors.green500}
-                  />
-                </View>
-              ))
-            )}
-          </Card>
-
-          <Card style={{ gap: spacing.md }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <ThemedText variant="headline">Mastery Goals</ThemedText>
-              <Button
-                title={showGoalForm ? 'Cancel' : '+ New Goal'}
-                size="sm"
-                variant="secondary"
-                onPress={() => setShowGoalForm((v) => !v)}
-              />
-            </View>
-
-            {showGoalForm ? (
-              <View
+      {/* Practice Volume Chart */}
+      <Card style={{ gap: spacing.sm }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View>
+            <ThemedText variant="headline">Practice Volume</ThemedText>
+            <ThemedText variant="micro" style={tabularNums}>
+              {formatDuration(periodSec)} in last {days}d
+            </ThemedText>
+          </View>
+          <View style={{ flexDirection: 'row', backgroundColor: colors.bgSubtle, borderRadius: radius.full, padding: 3 }}>
+            {([7, 30] as const).map((d) => (
+              <Pressable
+                key={d}
+                onPress={() => setDays(d)}
                 style={{
-                  gap: spacing.sm,
-                  padding: spacing.sm,
-                  borderRadius: radius.md,
-                  backgroundColor: colors.bgCanvas,
-                  borderWidth: 1,
-                  borderColor: colors.borderDefault,
+                  paddingHorizontal: spacing.sm + 4,
+                  paddingVertical: 4,
+                  borderRadius: radius.full,
+                  backgroundColor: days === d ? colors.bgSurface : 'transparent',
                 }}
               >
-                <Input
-                  label="Goal Title"
-                  placeholder="e.g. Weekly 10h Deep Work"
-                  value={goalTitle}
-                  onChangeText={setGoalTitle}
-                />
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-                  {GOAL_TYPES.map((t) => {
-                    const active = goalType === t.value;
-                    return (
-                      <Pressable
-                        key={t.value}
-                        onPress={() => setGoalType(t.value)}
-                        style={{
-                          paddingHorizontal: spacing.sm + 2,
-                          paddingVertical: spacing.xs,
-                          borderRadius: radius.full,
-                          borderWidth: 1,
-                          borderColor: active ? colors.green500 : colors.borderDefault,
-                          backgroundColor: active ? colors.green50 : colors.bgSurface,
-                        }}
-                      >
-                        <ThemedText
-                          variant="caption"
-                          style={{ color: active ? colors.green700 : colors.textSecondary, fontWeight: '600' }}
-                        >
-                          {t.label}
-                        </ThemedText>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <Input
-                  label="Target Minutes"
-                  value={goalMinutes}
-                  onChangeText={setGoalMinutes}
-                  keyboardType="numeric"
-                />
-                {goalError ? (
-                  <ThemedText variant="caption" style={{ color: colors.danger600 }}>
-                    {goalError}
-                  </ThemedText>
-                ) : null}
-                <Button
-                  title="Create Goal"
-                  loading={createGoalMutation.isPending}
-                  onPress={() => {
-                    if (!goalTitle.trim()) {
-                      setGoalError('Goal title is required.');
-                      return;
-                    }
-                    createGoalMutation.mutate();
+                <ThemedText
+                  variant="micro"
+                  style={{
+                    fontWeight: days === d ? '700' : '500',
+                    color: days === d ? colors.textPrimary : colors.textSecondary,
                   }}
-                />
-              </View>
-            ) : null}
-
-            {(goalsQuery.data?.data ?? []).length === 0 ? (
-              <ThemedText variant="subhead">No active goals yet. Plan your daily or weekly target.</ThemedText>
-            ) : (
-              (goalsQuery.data?.data ?? []).map((g) => (
-                <View key={g.id} style={{ gap: 6 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.xs }}>
-                    <ThemedText variant="bodyMedium" style={{ flex: 1 }}>
-                      {g.title}
-                    </ThemedText>
-                    <Badge label={g.type} tone={g.progress.isMet ? 'green' : 'neutral'} />
-                    <Pressable
-                      accessibilityLabel={`Delete goal ${g.title}`}
-                      onPress={() => deleteGoalMutation.mutate(g.id)}
-                      style={{ padding: 4 }}
-                    >
-                      <Ionicons name="trash-outline" size={16} color={colors.textMuted} />
-                    </Pressable>
-                  </View>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <ThemedText variant="caption" style={tabularNums}>
-                      {Math.round(g.progress.actualMinutes)}m / {g.progress.targetMinutes}m
-                    </ThemedText>
-                    <ThemedText variant="caption" style={[{ fontWeight: '600', color: colors.textPrimary }, tabularNums]}>
-                      {g.progress.progressPercent.toFixed(0)}%
-                    </ThemedText>
-                  </View>
-                  <ProgressBar percent={g.progress.progressPercent} />
-                </View>
-              ))
-            )}
-          </Card>
-
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Pressable style={{ flex: 1 }} onPress={() => router.push('/journey')}>
-              <Card>
-                <ThemedText variant="headline">10K Journey →</ThemedText>
-                <ThemedText variant="micro">Milestones &amp; levels</ThemedText>
-              </Card>
-            </Pressable>
-            <Pressable style={{ flex: 1 }} onPress={() => router.push('/achievements')}>
-              <Card>
-                <ThemedText variant="headline">Achievements →</ThemedText>
-                <ThemedText variant="micro">Badges &amp; unlocks</ThemedText>
-              </Card>
-            </Pressable>
+                >
+                  {d}d
+                </ThemedText>
+              </Pressable>
+            ))}
           </View>
-        </>
-      )}
+        </View>
+        <WeeklyBarChart data={chartData} />
+      </Card>
+
+      {/* Hours by Skill */}
+      <Card style={{ gap: spacing.md }}>
+        <ThemedText variant="headline">Hours by Skill</ThemedText>
+        {skills.length === 0 ? (
+          <ThemedText variant="subhead">Start focusing or add skills to see distribution.</ThemedText>
+        ) : (
+          skills.map((s) => (
+            <View key={s.id} style={{ gap: 4 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <ThemedText variant="bodyMedium">{s.displayName}</ThemedText>
+                <ThemedText variant="caption" style={tabularNums}>
+                  {formatDuration(s.totalFocusedSeconds)}
+                </ThemedText>
+              </View>
+              <ProgressBar
+                percent={(s.totalFocusedSeconds / maxSec) * 100}
+                color={s.colorHex ?? colors.green500}
+              />
+            </View>
+          ))
+        )}
+      </Card>
+
+      {/* Mastery Goals */}
+      <Card style={{ gap: spacing.md }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <ThemedText variant="headline">Mastery Goals</ThemedText>
+          <Button
+            title={showGoalForm ? 'Cancel' : '+ Goal'}
+            size="sm"
+            variant="secondary"
+            onPress={() => setShowGoalForm((v) => !v)}
+          />
+        </View>
+
+        {showGoalForm ? (
+          <View
+            style={{
+              gap: spacing.sm,
+              padding: spacing.sm,
+              borderRadius: radius.md,
+              backgroundColor: colors.bgCanvas,
+              borderWidth: 1,
+              borderColor: colors.borderDefault,
+            }}
+          >
+            <Input
+              label="Goal Title"
+              placeholder="e.g. Weekly 10h Deep Work"
+              value={goalTitle}
+              onChangeText={setGoalTitle}
+            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+              {GOAL_TYPES.map((t) => {
+                const active = goalType === t.value;
+                return (
+                  <Pressable
+                    key={t.value}
+                    onPress={() => setGoalType(t.value)}
+                    style={{
+                      paddingHorizontal: spacing.sm + 2,
+                      paddingVertical: spacing.xs,
+                      borderRadius: radius.full,
+                      borderWidth: 1,
+                      borderColor: active ? colors.green500 : colors.borderDefault,
+                      backgroundColor: active ? colors.green50 : colors.bgSurface,
+                    }}
+                  >
+                    <ThemedText
+                      variant="caption"
+                      style={{ color: active ? colors.green700 : colors.textSecondary, fontWeight: '600' }}
+                    >
+                      {t.label}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Input
+              label="Target Minutes"
+              value={goalMinutes}
+              onChangeText={setGoalMinutes}
+              keyboardType="numeric"
+            />
+            {goalError ? (
+              <ThemedText variant="caption" style={{ color: colors.danger600 }}>
+                {goalError}
+              </ThemedText>
+            ) : null}
+            <Button
+              title="Create Goal"
+              loading={createGoalMutation.isPending}
+              onPress={() => {
+                if (!goalTitle.trim()) {
+                  setGoalError('Goal title is required.');
+                  return;
+                }
+                createGoalMutation.mutate();
+              }}
+            />
+          </View>
+        ) : null}
+
+        {(goalsQuery.data?.data ?? []).length === 0 ? (
+          <ThemedText variant="subhead">No custom goals yet. Set a daily or weekly target.</ThemedText>
+        ) : (
+          (goalsQuery.data?.data ?? []).map((g) => (
+            <View key={g.id} style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.xs }}>
+                <ThemedText variant="bodyMedium" style={{ flex: 1 }}>
+                  {g.title}
+                </ThemedText>
+                <Badge label={g.type} tone={g.progress.isMet ? 'green' : 'neutral'} />
+                <Pressable
+                  accessibilityLabel={`Delete goal ${g.title}`}
+                  onPress={() => deleteGoalMutation.mutate(g.id)}
+                  style={{ padding: 6 }}
+                >
+                  <Ionicons name="trash-outline" size={16} color={colors.textMuted} />
+                </Pressable>
+              </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <ThemedText variant="caption" style={tabularNums}>
+                  {Math.round(g.progress.actualMinutes)}m / {g.progress.targetMinutes}m
+                </ThemedText>
+                <ThemedText variant="caption" style={[{ fontWeight: '600', color: colors.textPrimary }, tabularNums]}>
+                  {g.progress.progressPercent.toFixed(0)}%
+                </ThemedText>
+              </View>
+              <ProgressBar percent={g.progress.progressPercent} />
+            </View>
+          ))
+        )}
+      </Card>
     </ScrollView>
   );
 }

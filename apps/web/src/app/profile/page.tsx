@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Laptop, RefreshCw, Shield, Smartphone, Trash2 } from 'lucide-react';
-import { formatRelativeDateTime } from '@10k-soat/design-tokens';
+import { Globe, Laptop, RefreshCw, Shield, Smartphone, Trash2 } from 'lucide-react';
+import { formatDuration, formatRelativeDateTime } from '@10k-soat/design-tokens';
+import { computeValorRank } from '@10k-soat/domain';
 import { getOrCreateWebDeviceIdentifier } from '@/lib/api';
 import { useApi } from '@/providers/app-providers';
 import { AppShell } from '@/components/layout/app-shell';
@@ -11,7 +12,10 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
+import { ValorCrest } from '@/components/ui/valor-crest';
 import { ErrorState, SkeletonCard } from '@/components/ui/states';
+
+const COMMON_TIMEZONES = ['Asia/Tashkent', 'UTC', 'Europe/London', 'America/New_York'] as const;
 
 export default function ProfilePage() {
   const queryClient = useQueryClient();
@@ -43,6 +47,33 @@ export default function ProfilePage() {
     queryFn: () => client.listDevices(),
     enabled: hydrated && hasToken,
   });
+
+  const overviewQuery = useQuery({
+    queryKey: ['analytics-overview'],
+    queryFn: () => client.getAnalyticsOverview(),
+    enabled: hydrated && hasToken,
+  });
+
+  const achievementsQuery = useQuery({
+    queryKey: ['achievements'],
+    queryFn: () => client.listAchievements(),
+    enabled: hydrated && hasToken,
+  });
+
+  const totalSeconds = overviewQuery.data?.data?.totalFocusedSeconds ?? 0;
+  const currentStreak = overviewQuery.data?.data?.streak.currentStreak ?? 0;
+  const unlockedCount = (achievementsQuery.data?.data ?? []).filter((a) => a.unlocked).length;
+  const rank = useMemo(
+    () =>
+      computeValorRank({
+        totalFocusedHours: totalSeconds / 3600,
+        currentStreak,
+        unlockedAchievements: unlockedCount,
+      }),
+    [totalSeconds, currentStreak, unlockedCount],
+  );
+  const browserTimezone =
+    typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' : 'UTC';
 
   useEffect(() => {
     const profile = meQuery.data?.data?.profile;
@@ -122,9 +153,47 @@ export default function ProfilePage() {
           </p>
         </div>
 
-        {meQuery.isLoading ? (
+        {/* Valor Identity Hero */}
+        <Card className="border-[#E5E8EB] bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <ValorCrest crest={rank.crest} size={56} unlocked />
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-[18px] font-bold text-[#161B22]">
+                    {(meQuery.data?.data?.profile?.displayName ?? displayName) || 'Your Profile'}
+                  </h2>
+                  <Badge tone="green">
+                    Rank {rank.tier} · {rank.title}
+                  </Badge>
+                </div>
+                <p className="mt-0.5 text-[12px] text-[#57606A]">
+                  {meQuery.data?.data?.email ?? ''}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-5 text-right tabular-nums">
+              <div>
+                <p className="text-[11px] text-[#8B949E]">Total</p>
+                <p className="text-[15px] font-bold text-[#161B22]">{formatDuration(totalSeconds)}</p>
+              </div>
+              <div>
+                <p className="text-[11px] text-[#8B949E]">Streak</p>
+                <p className="text-[15px] font-bold text-[#161B22]">
+                  {overviewQuery.data?.data?.streak.currentStreak ?? 0}d
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-[#8B949E]">Crests</p>
+                <p className="text-[15px] font-bold text-[#2D6A43]">{unlockedCount}</p>
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        {meQuery.isLoading && !meQuery.data ? (
           <SkeletonCard />
-        ) : meQuery.isError ? (
+        ) : meQuery.isError && !meQuery.data ? (
           <ErrorState message="Failed to load profile." onRetry={() => meQuery.refetch()} />
         ) : (
           <Card>
@@ -150,12 +219,40 @@ export default function ProfilePage() {
                   onChange={(e) => setUsername(e.target.value)}
                 />
               </div>
-              <Input
-                label="Timezone (IANA)"
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                hint="Used for streak boundaries and midnight session splitting."
-              />
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-[12px] font-medium text-[#161B22]">Timezone (IANA)</label>
+                  <button
+                    type="button"
+                    onClick={() => setTimezone(browserTimezone)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#C8E6CE] bg-[#EAF5ED] px-2.5 py-0.5 text-[11px] font-medium text-[#2D6A43] hover:bg-[#DCF0E2] cursor-pointer"
+                  >
+                    <Globe className="h-3 w-3" />
+                    Use Browser Timezone ({browserTimezone})
+                  </button>
+                </div>
+                <Input
+                  value={timezone}
+                  onChange={(e) => setTimezone(e.target.value)}
+                  hint="Used for streak boundaries and midnight session splitting."
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {COMMON_TIMEZONES.map((tz) => (
+                    <button
+                      key={tz}
+                      type="button"
+                      onClick={() => setTimezone(tz)}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                        timezone === tz
+                          ? 'border-[#4F9A66] bg-[#EAF5ED] text-[#2D6A43]'
+                          : 'border-[#E5E8EB] bg-white text-[#57606A] hover:bg-[#F7F8FA]'
+                      }`}
+                    >
+                      {tz}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <Textarea
                 label="Bio"
                 placeholder="What skills are you pursuing?"

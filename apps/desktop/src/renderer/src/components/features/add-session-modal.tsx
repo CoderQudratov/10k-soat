@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { isNetworkError } from '@10k-soat/api-client';
+import {
+  GENERAL_FOCUS_SKILL_ID,
+  GENERAL_FOCUS_SKILL_NAME,
+  ensureGeneralFocusSkillId,
+  isNetworkError,
+} from '@10k-soat/api-client';
 import type { FocusMode } from '@10k-soat/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createOfflineQueryFn, generateUuid } from '../../lib/desktop-runtime.js';
@@ -36,8 +41,14 @@ export function AddSessionModal({
 
   const submitMutation = useMutation({
     mutationFn: async () => {
-      const targetSkillId = userSkillId || defaultSkillId || skills[0]?.id;
-      if (!targetSkillId) throw new Error('Select a skill first.');
+      let targetSkillId = userSkillId || defaultSkillId || skills[0]?.id || GENERAL_FOCUS_SKILL_ID;
+      if (targetSkillId === GENERAL_FOCUS_SKILL_ID && navigator.onLine) {
+        try {
+          targetSkillId = await ensureGeneralFocusSkillId(client);
+        } catch {
+          // Keep sentinel for offline queue flush resolution
+        }
+      }
       const mins = Math.max(1, Number(durationMinutes) || 0);
       const endedAt = new Date(`${date}T12:00:00.000Z`);
       const startedAt = new Date(endedAt.getTime() - mins * 60_000);
@@ -121,9 +132,10 @@ export function AddSessionModal({
       >
         <Select
           label="Skill"
-          value={userSkillId || defaultSkillId || skills[0]?.id || ''}
+          value={userSkillId || defaultSkillId || skills[0]?.id || GENERAL_FOCUS_SKILL_ID}
           onChange={(e) => setUserSkillId(e.target.value)}
         >
+          <option value={GENERAL_FOCUS_SKILL_ID}>{GENERAL_FOCUS_SKILL_NAME}</option>
           {skills.map((s) => (
             <option key={s.id} value={s.id}>
               {s.customName ?? s.skill.name}

@@ -6,10 +6,12 @@ import {
   shiftDateKey,
 } from '@10k-soat/design-tokens';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Check, CheckCheck, Lock, Plus, Trash2, Trophy } from 'lucide-react';
+import { Bell, Check, CheckCheck, Lock, Plus, Trash2 } from 'lucide-react';
+import { computeValorRank, getAchievementCrest } from '@10k-soat/domain';
 import { createOfflineQueryFn } from '../lib/desktop-runtime.js';
 import { useRouter } from '../lib/router.js';
 import { useDesktopApp } from '../providers/desktop-providers.js';
+import { ValorCrest } from '../components/ui/valor-crest.js';
 import {
   ActivityHeatmap,
   Badge,
@@ -49,6 +51,27 @@ export function AnalyticsPage() {
     queryKey: ['goals', 'list'],
     enabled: hasToken,
     queryFn: createOfflineQueryFn('goals', 'list', () => client.listGoals()),
+  });
+
+  const meQuery = useQuery({
+    queryKey: ['me'],
+    enabled: hasToken,
+    queryFn: createOfflineQueryFn('me', 'default', () => client.getMe()),
+  });
+
+  const userTz =
+    meQuery.data?.data?.profile?.timezone ||
+    Intl.DateTimeFormat().resolvedOptions().timeZone ||
+    'UTC';
+  const todayKey = useMemo(() => formatLocalDateKey(new Date(), userTz), [userTz]);
+  const heatmapFrom = useMemo(() => shiftDateKey(todayKey, -181), [todayKey]);
+
+  const heatmapQuery = useQuery({
+    queryKey: ['calendar', 'heatmap', heatmapFrom, todayKey],
+    enabled: hasToken,
+    queryFn: createOfflineQueryFn('heatmap', '6m', () =>
+      client.getCalendarHeatmap({ from: heatmapFrom, to: todayKey }),
+    ),
   });
 
   const createGoalMutation = useMutation({
@@ -110,6 +133,18 @@ export function AnalyticsPage() {
           </p>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader
+          title="Consistency Map"
+          subtitle={`${formatDuration((heatmapQuery.data?.data.days ?? []).reduce((a, d) => a + d.focusedSeconds, 0))} in the last 6 months`}
+        />
+        <ActivityHeatmap
+          days={heatmapQuery.data?.data.days ?? []}
+          weeks={26}
+          referenceDateKey={todayKey}
+        />
+      </Card>
 
       <Card>
         <CardHeader title="14-Day Focused Practice Trend" />
@@ -253,54 +288,118 @@ export function JourneyPage() {
 
 export function AchievementsPage() {
   const { client, hasToken } = useDesktopApp();
+  const [cat, setCat] = useState<'ALL' | 'HOURS' | 'STREAK' | 'SESSIONS' | 'JOURNAL' | 'SKILLS'>('ALL');
   const query = useQuery({
     queryKey: ['achievements', 'list'],
     enabled: hasToken,
     queryFn: createOfflineQueryFn('achievements', 'list', () => client.listAchievements()),
   });
+  const overviewQuery = useQuery({
+    queryKey: ['analytics', 'overview'],
+    enabled: hasToken,
+    queryFn: createOfflineQueryFn('overview', 'default', () => client.getAnalyticsOverview()),
+  });
 
   const items = query.data?.data ?? [];
   const unlockedCount = items.filter((a) => a.unlocked).length;
+  const totalHours = overviewQuery.data?.data?.totalFocusedHours ?? 0;
+  const currentStreak = overviewQuery.data?.data?.streak.currentStreak ?? 0;
+  const rank = useMemo(
+    () =>
+      computeValorRank({
+        totalFocusedHours: totalHours,
+        currentStreak,
+        unlockedAchievements: unlockedCount,
+      }),
+    [totalHours, currentStreak, unlockedCount],
+  );
+  const filtered = useMemo(
+    () => items.filter((a) => cat === 'ALL' || a.category === cat),
+    [items, cat],
+  );
 
   if (query.isLoading && items.length === 0) return <LoadingState label="Loading achievements..." />;
 
   return (
     <div className="space-y-5">
-      <div className="flex items-end justify-between">
-        <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-[#161B22]">Achievements</h1>
-          <p className="mt-1 text-[13px] text-[#57606A]">
-            {unlockedCount} of {items.length} milestones unlocked.
-          </p>
+      {/* Hall of Valor Hero */}
+      <div className="rounded-2xl border border-[#27313E] bg-gradient-to-br from-[#161B22] via-[#1C2430] to-[#132920] p-6 text-white">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <ValorCrest crest={rank.crest} size={64} unlocked />
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7BC38F]">
+                Hall of Valor · Rank {rank.tier}
+              </p>
+              <h1 className="mt-0.5 text-[22px] font-bold tracking-tight text-white">
+                {rank.title}
+              </h1>
+              <p className="mt-0.5 text-[12px] text-[#CBD5E1]">{rank.motto}</p>
+            </div>
+          </div>
+          <span className="inline-flex items-center rounded-full border border-[#3D8252] bg-[#162C1E] px-3.5 py-1 text-[12px] font-semibold text-[#A7D7B4] tabular-nums">
+            {unlockedCount} / {items.length} Crests Unlocked
+          </span>
+        </div>
+        <div className="mt-4 space-y-1.5">
+          <div className="flex justify-between text-[11px] text-[#CBD5E1] tabular-nums">
+            <span>
+              {rank.nextTierTitle
+                ? `Next: ${rank.nextTierTitle} (${rank.hoursRemaining}h remaining)`
+                : 'Maximum mastery rank reached'}
+            </span>
+            <span className="font-semibold text-white">{rank.progressPercent}%</span>
+          </div>
+          <ProgressBar value={rank.progressPercent} max={100} height="xs" colorHex="#4F9A66" />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((item) => (
-          <Card
-            key={item.id}
-            className={item.unlocked ? 'border-[#C8E6CE] bg-[#FAFDFB]' : 'opacity-75'}
+      <div className="flex flex-wrap gap-1.5">
+        {(['ALL', 'HOURS', 'STREAK', 'SESSIONS', 'JOURNAL', 'SKILLS'] as const).map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setCat(c)}
+            className={`rounded-full border px-3 py-1 text-[12px] font-medium cursor-pointer ${
+              cat === c
+                ? 'border-[#4F9A66] bg-[#EAF5ED] text-[#2D6A43]'
+                : 'border-[#E5E8EB] bg-white text-[#57606A] hover:bg-[#F7F8FA]'
+            }`}
           >
-            <div className="flex items-start gap-3">
-              <div
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                  item.unlocked ? 'bg-[#4F9A66] text-white' : 'bg-[#F3F5F7] text-[#8B949E]'
-                }`}
-              >
-                {item.unlocked ? <Trophy className="h-5 w-5" /> : <Lock className="h-4 w-4" />}
-              </div>
-              <div className="min-w-0">
-                <p className="text-[14px] font-semibold text-[#161B22]">{item.name}</p>
-                <p className="mt-0.5 text-[12px] text-[#57606A]">{item.description}</p>
-                <p className="mt-2 text-[11px] font-medium text-[#2D6A43]">
-                  {item.unlocked && item.unlockedAt
-                    ? `Unlocked ${new Date(item.unlockedAt).toLocaleDateString()}`
-                    : `${item.category}`}
-                </p>
-              </div>
-            </div>
-          </Card>
+            {c === 'ALL' ? 'All' : c.charAt(0) + c.slice(1).toLowerCase()}
+          </button>
         ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {filtered.map((item) => {
+          const crest = getAchievementCrest(item.category, item.thresholdValue);
+          return (
+            <Card
+              key={item.id}
+              className={item.unlocked ? 'border-[#C8E6CE] bg-white' : 'bg-[#F7F8FA]/80 opacity-85'}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <ValorCrest crest={crest} size={50} unlocked={item.unlocked} />
+                <div className="flex flex-col items-end gap-1">
+                  <Badge variant={item.unlocked ? 'green' : 'neutral'}>{item.category}</Badge>
+                  {!item.unlocked ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[#8B949E]">
+                      <Lock className="h-3 w-3" /> Locked
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <p className="mt-3 text-[14px] font-semibold text-[#161B22]">{item.name}</p>
+              <p className="mt-0.5 text-[12px] text-[#57606A]">{item.description}</p>
+              <p className="mt-2 text-[11px] font-medium text-[#2D6A43]">
+                {item.unlocked && item.unlockedAt
+                  ? `Unlocked ${new Date(item.unlockedAt).toLocaleDateString()}`
+                  : `Threshold: ${item.thresholdValue}`}
+              </p>
+            </Card>
+          );
+        })}
       </div>
     </div>
   );

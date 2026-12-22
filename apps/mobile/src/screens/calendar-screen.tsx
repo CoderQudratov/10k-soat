@@ -40,7 +40,7 @@ export function CalendarScreen() {
       <Card style={{ gap: spacing.sm }}>
         <ThemedText variant="headline">Practice Heatmap</ThemedText>
         <ThemedText variant="micro">Tap any square to inspect that date</ThemedText>
-        {heatmapQuery.isLoading ? (
+        {heatmapQuery.isLoading && !heatmapQuery.data ? (
           <LoadingState />
         ) : (
           <ActivityHeatmap
@@ -61,9 +61,9 @@ export function CalendarScreen() {
           />
         </View>
 
-        {dayQuery.isLoading ? (
+        {dayQuery.isLoading && !dayQuery.data ? (
           <LoadingState />
-        ) : dayQuery.isError ? (
+        ) : dayQuery.isError && !dayQuery.data ? (
           <ErrorState onRetry={() => dayQuery.refetch()} />
         ) : (dayQuery.data?.data?.sessions ?? []).length === 0 ? (
           <ThemedText variant="subhead">No completed sessions on this day.</ThemedText>

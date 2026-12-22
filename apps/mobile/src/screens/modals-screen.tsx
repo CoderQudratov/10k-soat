@@ -2,6 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  GENERAL_FOCUS_SKILL_ID,
+  GENERAL_FOCUS_SKILL_NAME,
+  ensureGeneralFocusSkillId,
+} from '@10k-soat/api-client';
 import type { FocusMode } from '@10k-soat/contracts';
 import { mobileApiClient } from '@/lib/api';
 import { useMobileAuth } from '@/lib/auth-context';
@@ -110,7 +115,9 @@ export function AddSessionSheet() {
   const params = useLocalSearchParams<{ userSkillId?: string }>();
   const { isOnline, submitOffline } = useMobileAuth();
 
-  const [selectedSkillId, setSelectedSkillId] = useState(params.userSkillId ?? '');
+  const [selectedSkillId, setSelectedSkillId] = useState(
+    params.userSkillId || GENERAL_FOCUS_SKILL_ID,
+  );
   const [mode, setMode] = useState<FocusMode>('DEEP_WORK');
   const [durationMinutes, setDurationMinutes] = useState('45');
   const [notes, setNotes] = useState('');
@@ -123,21 +130,16 @@ export function AddSessionSheet() {
 
   const skills = (skillsQuery.data?.data ?? []).filter((s) => s.status === 'ACTIVE');
 
-  useEffect(() => {
-    if (!selectedSkillId && skills[0]?.id) {
-      setSelectedSkillId(skills[0].id);
-    }
-  }, [selectedSkillId, skills]);
-
   const mutation = useMutation({
     networkMode: 'always',
-    mutationFn: () => {
+    mutationFn: async () => {
       const mins = Math.max(1, Number(durationMinutes) || 30);
       const end = new Date();
       const start = new Date(end.getTime() - mins * 60 * 1000);
       const idempotencyKey = makeClientKey('mob-manual');
-      const payload = {
-        userSkillId: selectedSkillId,
+      const targetSkillId = selectedSkillId || GENERAL_FOCUS_SKILL_ID;
+      const basePayload = {
+        userSkillId: targetSkillId,
         mode,
         startedAt: start.toISOString(),
         endedAt: end.toISOString(),
@@ -151,9 +153,18 @@ export function AddSessionSheet() {
           clientMutationId: idempotencyKey,
           operation: 'MANUAL_SESSION_CREATE',
           clientTimestamp: new Date().toISOString(),
-          payload,
+          payload: basePayload,
         },
-        () => mobileApiClient.createManualSession(payload),
+        async () => {
+          const resolvedId =
+            targetSkillId === GENERAL_FOCUS_SKILL_ID
+              ? await ensureGeneralFocusSkillId(mobileApiClient)
+              : targetSkillId;
+          return mobileApiClient.createManualSession({
+            ...basePayload,
+            userSkillId: resolvedId,
+          });
+        },
       );
     },
     onSuccess: async (res) => {
@@ -187,34 +198,60 @@ export function AddSessionSheet() {
         </ThemedText>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={{ flexDirection: 'row', gap: spacing.xs }}>
-            {skills.length === 0 ? (
-              <ThemedText variant="subhead">Create a skill first</ThemedText>
-            ) : (
-              skills.map((s) => {
-                const active = selectedSkillId === s.id;
-                return (
-                  <Pressable
-                    key={s.id}
-                    onPress={() => setSelectedSkillId(s.id)}
-                    style={{
-                      paddingHorizontal: spacing.md,
-                      paddingVertical: spacing.xs + 2,
-                      borderRadius: radius.full,
-                      borderWidth: 1,
-                      borderColor: active ? colors.green500 : colors.borderDefault,
-                      backgroundColor: active ? colors.green50 : colors.bgSurface,
-                    }}
+            <Pressable
+              onPress={() => setSelectedSkillId(GENERAL_FOCUS_SKILL_ID)}
+              style={{
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.xs + 2,
+                borderRadius: radius.full,
+                borderWidth: 1,
+                borderColor:
+                  selectedSkillId === GENERAL_FOCUS_SKILL_ID
+                    ? colors.green500
+                    : colors.borderDefault,
+                backgroundColor:
+                  selectedSkillId === GENERAL_FOCUS_SKILL_ID
+                    ? colors.green50
+                    : colors.bgSurface,
+              }}
+            >
+              <ThemedText
+                variant="caption"
+                style={{
+                  color:
+                    selectedSkillId === GENERAL_FOCUS_SKILL_ID
+                      ? colors.green700
+                      : colors.textSecondary,
+                  fontWeight: '600',
+                }}
+              >
+                {GENERAL_FOCUS_SKILL_NAME}
+              </ThemedText>
+            </Pressable>
+            {skills.map((s) => {
+              const active = selectedSkillId === s.id;
+              return (
+                <Pressable
+                  key={s.id}
+                  onPress={() => setSelectedSkillId(s.id)}
+                  style={{
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.xs + 2,
+                    borderRadius: radius.full,
+                    borderWidth: 1,
+                    borderColor: active ? colors.green500 : colors.borderDefault,
+                    backgroundColor: active ? colors.green50 : colors.bgSurface,
+                  }}
+                >
+                  <ThemedText
+                    variant="caption"
+                    style={{ color: active ? colors.green700 : colors.textSecondary, fontWeight: '600' }}
                   >
-                    <ThemedText
-                      variant="caption"
-                      style={{ color: active ? colors.green700 : colors.textSecondary, fontWeight: '600' }}
-                    >
-                      {s.displayName}
-                    </ThemedText>
-                  </Pressable>
-                );
-              })
-            )}
+                    {s.displayName}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
           </View>
         </ScrollView>
       </View>
