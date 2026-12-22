@@ -209,7 +209,7 @@ export function ProfilePage() {
 }
 
 export function SettingsPage() {
-  const { client, hasToken, apiBaseUrl, updateApiBaseUrl, appInfo, platformLabel } = useDesktopApp();
+  const { client, hasToken, isOnline, appInfo, platformLabel } = useDesktopApp();
   const queryClient = useQueryClient();
 
   const settingsQuery = useQuery({
@@ -228,9 +228,7 @@ export function SettingsPage() {
   const [pomodoroWork, setPomodoroWork] = useState('25');
   const [deepWork, setDeepWork] = useState('50');
   const [timezone, setTimezone] = useState('UTC');
-  const [serverUrl, setServerUrl] = useState(apiBaseUrl);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
-  const [serverMsg, setServerMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const s = settingsQuery.data?.data;
@@ -267,7 +265,7 @@ export function SettingsPage() {
       <div>
         <h1 className="text-[24px] font-bold tracking-tight text-[#161B22]">Settings</h1>
         <p className="mt-1 text-[13px] text-[#57606A]">
-          Customize focus durations, timezone, and desktop server endpoint.
+          Customize focus durations, timezone, and desktop preferences.
         </p>
       </div>
 
@@ -319,34 +317,6 @@ export function SettingsPage() {
       </Card>
 
       <Card>
-        <CardHeader
-          title="Backend API Server"
-          subtitle="Defaults to 10K SOAT production backend. Change only for self-hosted or local dev."
-        />
-        <div className="space-y-3">
-          <Input
-            label="API Base URL"
-            value={serverUrl}
-            onChange={(e) => setServerUrl(e.target.value)}
-            placeholder="https://10k-soat-api.vercel.app/api/v1"
-          />
-          <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              onClick={async () => {
-                await updateApiBaseUrl(serverUrl);
-                setServerMsg('Endpoint updated & persisted in SQLite.');
-                window.setTimeout(() => setServerMsg(null), 2500);
-              }}
-            >
-              Update Server URL
-            </Button>
-            {serverMsg ? <span className="text-[12px] text-[#2D6A43]">{serverMsg}</span> : null}
-          </div>
-        </div>
-      </Card>
-
-      <Card>
         <CardHeader title="About Desktop App" />
         <div className="grid grid-cols-2 gap-2 text-[12px] text-[#57606A]">
           <span>Platform</span>
@@ -354,9 +324,13 @@ export function SettingsPage() {
             {platformLabel} ({appInfo?.arch ?? 'x64'})
           </span>
           <span>App Version</span>
-          <span className="font-medium text-[#161B22]">{appInfo?.appVersion ?? '1.0.0'}</span>
+          <span className="font-medium text-[#161B22]">{appInfo?.appVersion ?? '1.0.1'}</span>
           <span>Electron</span>
           <span className="font-medium text-[#161B22]">{appInfo?.electronVersion ?? '—'}</span>
+          <span>Sync Status</span>
+          <span className="font-medium text-[#2D6A43]">
+            {isOnline ? 'Online · SQLite Active' : 'Offline · SQLite Active'}
+          </span>
           <span>Global Shortcut</span>
           <span className="font-medium text-[#161B22]">Ctrl+Shift+F / Cmd+Shift+F</span>
         </div>

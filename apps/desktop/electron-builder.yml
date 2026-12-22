@@ -16,6 +16,8 @@ files:
 asar: true
 asarUnpack:
   - dist/main/sql-wasm.wasm
+  - assets/icon.png
+  - assets/tray-icon.png
 
 extraMetadata:
   name: 10k-soat-desktop
@@ -29,11 +31,16 @@ linux:
     - AppImage
     - deb
   category: Office
-  icon: assets/icon.png
+  icon: assets/icons
   syncDesktopName: true
   maintainer: 10K SOAT <support@10ksoat.uz>
   synopsis: 10,000-hour skill mastery and focus tracking
   artifactName: 10K-SOAT-${version}-linux-${arch}.${ext}
+  desktop:
+    entry:
+      Name: 10K SOAT
+      StartupWMClass: 10k-soat
+      Icon: 10k-soat
 
 win:
   target:

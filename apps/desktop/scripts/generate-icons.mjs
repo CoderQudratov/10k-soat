@@ -182,14 +182,32 @@ function buildIco(pngEntries) {
   return Buffer.concat([header, ...dirEntries, ...dataChunks]);
 }
 
+const hicolorDir = path.join(assetsDir, 'icons');
+fs.mkdirSync(hicolorDir, { recursive: true });
+
 const png512 = encodePng(512, 512, renderIconRgba(512));
 const png256 = encodePng(256, 256, renderIconRgba(256));
+const png128 = encodePng(128, 128, renderIconRgba(128));
+const png64 = encodePng(64, 64, renderIconRgba(64));
 const png48 = encodePng(48, 48, renderIconRgba(48));
 const png32 = encodePng(32, 32, renderIconRgba(32));
 const png16 = encodePng(16, 16, renderIconRgba(16));
 
 fs.writeFileSync(path.join(assetsDir, 'icon.png'), png512);
 fs.writeFileSync(path.join(assetsDir, 'tray-icon.png'), png32);
+
+for (const [sz, buf] of [
+  [512, png512],
+  [256, png256],
+  [128, png128],
+  [64, png64],
+  [48, png48],
+  [32, png32],
+  [16, png16],
+]) {
+  fs.writeFileSync(path.join(hicolorDir, `${sz}x${sz}.png`), buf);
+}
+
 fs.writeFileSync(
   path.join(assetsDir, 'icon.ico'),
   buildIco([
@@ -200,4 +218,4 @@ fs.writeFileSync(
   ]),
 );
 
-console.log(`Generated icons in ${assetsDir} (icon.png, tray-icon.png, icon.ico)`);
+console.log(`Generated icons in ${assetsDir} (icon.png, tray-icon.png, icon.ico, icons/*.png)`);

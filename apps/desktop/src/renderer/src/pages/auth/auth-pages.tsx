@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, Database, Lock, Mail, Server, User } from 'lucide-react';
+import { Lock, Mail, User } from 'lucide-react';
 import { getPlatformLabel } from '../../lib/desktop-runtime.js';
 import { Link, useRouter } from '../../lib/router.js';
 import { useDesktopApp } from '../../providers/desktop-providers.js';
@@ -16,11 +16,6 @@ function AuthFrame({
   children: React.ReactNode;
   footer: React.ReactNode;
 }) {
-  const { apiBaseUrl, updateApiBaseUrl, appInfo, platformLabel } = useDesktopApp();
-  const [showServer, setShowServer] = useState(false);
-  const [draftUrl, setDraftUrl] = useState(apiBaseUrl);
-  const [savedMsg, setSavedMsg] = useState<string | null>(null);
-
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] p-6">
       <div className="w-full max-w-[430px] space-y-5">
@@ -36,54 +31,9 @@ function AuthFrame({
 
         <div className="text-center text-[13px] text-[#57606A]">{footer}</div>
 
-        {/* Collapsible Backend Endpoint & Local SQLite Info */}
-        <div className="rounded-xl border border-[#E5E8EB] bg-white px-4 py-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              setDraftUrl(apiBaseUrl);
-              setShowServer((v) => !v);
-            }}
-            className="flex w-full items-center justify-between text-[11px] font-medium text-[#57606A] hover:text-[#161B22] cursor-pointer"
-          >
-            <span className="flex items-center gap-1.5">
-              <Database className="h-3.5 w-3.5 text-[#4F9A66]" />
-              <span>
-                10K SOAT Desktop ({platformLabel}) · SQLite Offline Ready
-              </span>
-            </span>
-            {showServer ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          </button>
-
-          {showServer ? (
-            <div className="mt-3 space-y-2 border-t border-[#EEF1F4] pt-3">
-              <Input
-                label="Backend API URL"
-                value={draftUrl}
-                onChange={(e) => setDraftUrl(e.target.value)}
-                placeholder="https://10k-soat-api.vercel.app/api/v1"
-              />
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1 text-[10px] text-[#8B949E]">
-                  <Server className="h-3 w-3" />
-                  {appInfo?.dbPath ? 'Local SQLite active' : 'Preview storage'}
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={async () => {
-                    await updateApiBaseUrl(draftUrl);
-                    setSavedMsg('Saved');
-                    window.setTimeout(() => setSavedMsg(null), 2000);
-                  }}
-                >
-                  {savedMsg ?? 'Save URL'}
-                </Button>
-              </div>
-            </div>
-          ) : null}
-        </div>
+        <p className="text-center text-[11px] text-[#8B949E]">
+          10K SOAT Desktop · Encrypted Offline Storage &amp; Cloud Sync
+        </p>
       </div>
     </div>
   );

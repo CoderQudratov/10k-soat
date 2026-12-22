@@ -16,6 +16,10 @@ import {
 import { DEFAULT_DESKTOP_API_URL, type TrayAction } from '../shared/desktop-bridge.js';
 import { LocalSqliteStore } from './sqlite-store.js';
 
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('class', '10k-soat');
+}
+
 const IS_SMOKE_TEST =
   process.argv.includes('--smoke-test') || process.env.TENK_DESKTOP_SMOKE === '1';
 
@@ -27,14 +31,15 @@ let currentTrayLabel = '10K SOAT';
 
 function resolveAssetPath(filename: string): string {
   const candidates = [
+    path.join(process.resourcesPath ?? '', 'app.asar.unpacked', 'assets', filename),
     path.join(__dirname, '../../assets', filename),
-    path.join(process.resourcesPath, 'app.asar', 'assets', filename),
-    path.join(process.resourcesPath, filename),
+    path.join(process.resourcesPath ?? '', 'assets', filename),
+    path.join(process.resourcesPath ?? '', 'app.asar', 'assets', filename),
   ];
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) return candidate;
   }
-  return candidates[0] ?? filename;
+  return candidates[1] ?? filename;
 }
 
 function resolveWasmPath(): string {
@@ -241,6 +246,7 @@ function registerIpcHandlers(sqlite: LocalSqliteStore, encryptionAvailable: bool
 
 function createWindow(): BrowserWindow {
   const iconPath = resolveAssetPath('icon.png');
+  const appIcon = fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : undefined;
   const win = new BrowserWindow({
     width: 1360,
     height: 860,
@@ -249,7 +255,7 @@ function createWindow(): BrowserWindow {
     show: !IS_SMOKE_TEST,
     title: '10K SOAT',
     backgroundColor: '#f7f8fa',
-    icon: fs.existsSync(iconPath) ? iconPath : undefined,
+    icon: appIcon && !appIcon.isEmpty() ? appIcon : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -257,6 +263,10 @@ function createWindow(): BrowserWindow {
       sandbox: false,
     },
   });
+
+  if (appIcon && !appIcon.isEmpty()) {
+    win.setIcon(appIcon);
+  }
 
   win.setMenuBarVisibility(false);
 
@@ -328,14 +338,17 @@ if (!gotSingleInstanceLock) {
         // Wait briefly for React to mount and bridge calls to resolve
         await new Promise((r) => setTimeout(r, 800));
         const hasBridge = await win.webContents.executeJavaScript('Boolean(window.tenkDesktop)');
-        const rootTextLen = await win.webContents.executeJavaScript(
-          '(document.getElementById("root")?.innerText || "").trim().length',
+        const rootText: string = await win.webContents.executeJavaScript(
+          '(document.getElementById("root")?.innerText || "").trim()',
         );
+        const leaksApiUrl =
+          rootText.includes('10k-soat-api.vercel.app') || rootText.includes('Backend API URL');
         const stats = store?.getStats();
         const report = {
-          ok: errors.length === 0 && hasBridge && rootTextLen > 0,
+          ok: errors.length === 0 && hasBridge && rootText.length > 0 && !leaksApiUrl,
           hasBridge,
-          rootTextLen,
+          rootTextLen: rootText.length,
+          leaksApiUrl,
           dbPath: stats?.dbPath,
           dbBytes: stats?.fileSizeBytes,
           errors,
