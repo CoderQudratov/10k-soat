@@ -1,10 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import { getOptionsToken, ThrottlerGuard } from '@nestjs/throttler';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { PasswordHasherService } from '../../src/auth/password-hasher.service.js';
+import { RATE_LIMIT_OPTIONS, RateLimitGuard } from '../../src/common/rate-limit.guard.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 
 export interface TestContext {
@@ -25,11 +25,12 @@ export async function createTestApp(options?: {
     .useValue(new PasswordHasherService({ cost: 1024 }));
 
   if (!options?.enableThrottler) {
-    builder.overrideProvider(ThrottlerGuard).useValue({ canActivate: () => true });
+    builder.overrideProvider(RateLimitGuard).useValue({ canActivate: () => true });
   } else if (options.throttleLimit !== undefined) {
-    builder.overrideProvider(getOptionsToken()).useValue([
-      { ttl: 60000, limit: options.throttleLimit },
-    ]);
+    builder.overrideProvider(RATE_LIMIT_OPTIONS).useValue({
+      ttlMs: 60000,
+      limit: options.throttleLimit,
+    });
   }
 
   const moduleRef = await builder.compile();

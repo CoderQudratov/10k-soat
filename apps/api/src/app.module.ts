@@ -2,12 +2,12 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { TerminusModule } from '@nestjs/terminus';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { AchievementsModule } from './achievements/achievements.module.js';
 import { AnalyticsModule } from './analytics/analytics.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CalendarModule } from './calendar/calendar.module.js';
+import { RATE_LIMIT_OPTIONS, RateLimitGuard } from './common/rate-limit.guard.js';
 import { type AppEnv, validateEnv } from './config/env.schema.js';
 import { FocusSessionsModule } from './focus-sessions/focus-sessions.module.js';
 import { GoalsModule } from './goals/goals.module.js';
@@ -40,15 +40,6 @@ import { UsersModule } from './users/users.module.js';
         },
       }),
     }),
-    ThrottlerModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<AppEnv, true>) => [
-        {
-          ttl: config.get('THROTTLE_TTL_MS', { infer: true }),
-          limit: config.get('THROTTLE_LIMIT', { infer: true }),
-        },
-      ],
-    }),
     TerminusModule,
     PrismaModule,
     IntegrationsModule,
@@ -69,8 +60,16 @@ import { UsersModule } from './users/users.module.js';
     SyncModule,
   ],
   providers: [
-    ThrottlerGuard,
-    { provide: APP_GUARD, useExisting: ThrottlerGuard },
+    {
+      provide: RATE_LIMIT_OPTIONS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<AppEnv, true>) => ({
+        ttlMs: config.get('THROTTLE_TTL_MS', { infer: true }),
+        limit: config.get('THROTTLE_LIMIT', { infer: true }),
+      }),
+    },
+    RateLimitGuard,
+    { provide: APP_GUARD, useExisting: RateLimitGuard },
   ],
 })
 export class AppModule {}
