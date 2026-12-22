@@ -9,7 +9,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "eas-build-post-install": "pnpm --filter \"@10k-soat/mobile^...\" --if-present run build"
   },
   "dependencies": {
     "@10k-soat/api-client": "workspace:*",

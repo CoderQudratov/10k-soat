@@ -1,0 +1,30 @@
+{
+  "cli": {
+    "version": ">= 28.5.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://10k-soat-api.vercel.app/api/v1"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://10k-soat-api.vercel.app/api/v1"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

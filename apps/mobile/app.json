@@ -4,7 +4,27 @@
     "slug": "tenk-soat",
     "version": "0.1.0",
     "scheme": "tenksoat",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "plugins": ["expo-router", "expo-secure-store"]
+    "splash": {
+      "backgroundColor": "#FFFFFF"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "77f7f75a-2a74-4b41-b6d4-2e32f149b2b9"
+      }
+    },
+    "android": {
+      "package": "com.dostoncoderr.tenksoat",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      }
+    }
   }
 }
