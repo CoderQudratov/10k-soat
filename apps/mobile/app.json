@@ -6,9 +6,6 @@
     "scheme": "tenksoat",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "backgroundColor": "#FFFFFF"
-    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
@@ -23,14 +20,15 @@
         "expo-build-properties",
         {
           "android": {
-            "buildArchs": ["arm64-v8a", "armeabi-v7a"],
-            "enableMinifyInReleaseBuilds": true,
-            "enableShrinkResourcesInReleaseBuilds": true,
-            "useLegacyPackaging": true,
-            "extraProguardRules": "-dontwarn expo.modules.kotlin.types.AnyTypeProvider\n-dontwarn expo.modules.kotlin.types.LazyKType\n-dontwarn expo.modules.webview.**"
+            "buildArchs": [
+              "arm64-v8a",
+              "armeabi-v7a"
+            ],
+            "useLegacyPackaging": true
           }
         }
-      ]
+      ],
+      "expo-font"
     ],
     "ios": {
       "bundleIdentifier": "com.dostoncoderr.tenksoat",

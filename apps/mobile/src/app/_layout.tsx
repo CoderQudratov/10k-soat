@@ -1,9 +1,79 @@
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MobileProviders, useMobileAuth } from '@/lib/auth-context';
 import { colors } from '@/theme';
+
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: colors.bgCanvas,
+        justifyContent: 'center',
+        padding: 24,
+      }}
+    >
+      <Text style={{ fontSize: 20, fontWeight: '700', color: colors.textPrimary, marginBottom: 8 }}>
+        Something went wrong
+      </Text>
+      <ScrollView
+        style={{
+          maxHeight: 220,
+          backgroundColor: colors.bgSurface,
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: colors.borderSubtle,
+          padding: 12,
+          marginBottom: 16,
+        }}
+      >
+        <Text style={{ fontSize: 13, color: colors.textSecondary, fontFamily: 'monospace' }}>
+          {error.message || String(error)}
+        </Text>
+      </ScrollView>
+      <Pressable
+        onPress={() => {
+          void retry();
+        }}
+        style={{
+          backgroundColor: colors.green500,
+          paddingVertical: 14,
+          borderRadius: 12,
+          alignItems: 'center',
+        }}
+      >
+        <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Try Again</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+class RootErrorCatcher extends React.Component<
+  { children: React.ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error): { error: Error } {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <ErrorBoundary
+          error={this.state.error}
+          retry={async () => {
+            this.setState({ error: null });
+          }}
+        />
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -92,10 +162,12 @@ function RootNavigator() {
 
 export default function RootLayout() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <MobileProviders>
-        <RootNavigator />
-      </MobileProviders>
-    </QueryClientProvider>
+    <RootErrorCatcher>
+      <QueryClientProvider client={queryClient}>
+        <MobileProviders>
+          <RootNavigator />
+        </MobileProviders>
+      </QueryClientProvider>
+    </RootErrorCatcher>
   );
 }

@@ -39,11 +39,15 @@ export class MemoryLocalTimerStorage implements LocalTimerStorage {
   private current: LocalFocusSession | null = null;
 
   async load(): Promise<LocalFocusSession | null> {
-    return this.current ? structuredClone(this.current) : null;
+    return this.current
+      ? (JSON.parse(JSON.stringify(this.current)) as LocalFocusSession)
+      : null;
   }
 
   async save(session: LocalFocusSession | null): Promise<void> {
-    this.current = session ? structuredClone(session) : null;
+    this.current = session
+      ? (JSON.parse(JSON.stringify(session)) as LocalFocusSession)
+      : null;
   }
 }
 
